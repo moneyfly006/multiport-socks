@@ -14,7 +14,7 @@ no_tailscale,no_zerotier,no_easytier
 
 ## macOS
 ```bash
-./scripts/build-mac.sh      # 产物 build/bin/multiport-socks.app
+./scripts/build-mac.sh      # 产物 build/bin/MultiPort SOCKS.app
 ```
 
 ## Windows

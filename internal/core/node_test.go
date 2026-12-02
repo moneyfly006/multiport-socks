@@ -148,15 +148,6 @@ func statePorts(c *Core) map[string]int {
 	return out
 }
 
-func nodeIDByPort(c *Core, port int) string {
-	for _, p := range c.State().Ports {
-		if p.Port == port {
-			return p.NodeID
-		}
-	}
-	return ""
-}
-
 func findNodeByServer(t *testing.T, c *Core, server string) types.Node {
 	t.Helper()
 	c.mu.RLock()

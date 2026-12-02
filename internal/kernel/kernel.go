@@ -8,7 +8,6 @@ import (
 	"net"
 	"os"
 	"runtime/debug"
-	"strings"
 	"sync"
 	"time"
 
@@ -249,5 +248,3 @@ func listenerPorts(config []byte) ([]int, error) {
 	}
 	return ports, nil
 }
-
-var _ = strings.TrimSpace

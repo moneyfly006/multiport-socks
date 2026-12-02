@@ -13,8 +13,8 @@ func CleanLocalData(dataDir string) ([]string, error) {
 	dataDir = strings.TrimSpace(dataDir)
 	if dataDir != "" {
 		cleaned := filepath.Clean(dataDir)
-		// 安全阀：拒绝删除根目录/当前目录等异常路径，避免配置异常时误删系统文件。
-		if cleaned == string(filepath.Separator) || cleaned == "." {
+		// 安全阀：拒绝根目录、当前目录和系统关键目录，避免配置异常时误删系统文件。
+		if isForbiddenCleanTarget(cleaned) {
 			return nil, fmt.Errorf("数据目录路径异常（%q），已取消清理", dataDir)
 		}
 		dataDir = cleaned
@@ -72,4 +72,22 @@ func updateTempDirs() []string {
 		out = append(out, matches...)
 	}
 	return out
+}
+
+// isForbiddenCleanTarget 判断路径是否属于绝对不能删除的位置。
+func isForbiddenCleanTarget(p string) bool {
+	if p == "." || p == string(filepath.Separator) || p == "" {
+		return true
+	}
+	forbidden := []string{
+		"/", "/Users", "/Applications", "/System", "/Library", "/usr", "/etc", "/bin",
+		"/sbin", "/private", "/var", "/opt", "/tmp",
+		`C:\`, `C:\Windows`, `C:\Program Files`, `C:\Program Files (x86)`, `C:\Users`,
+	}
+	for _, f := range forbidden {
+		if strings.EqualFold(p, f) {
+			return true
+		}
+	}
+	return false
 }

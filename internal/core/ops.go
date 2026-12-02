@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/sha1"
 	"encoding/hex"
-	"encoding/json"
 	"fmt"
 	"sort"
 	"strings"
@@ -718,14 +717,9 @@ func (c *Core) State() types.AppState {
 	return st
 }
 
-// nodeID 生成节点稳定指纹（协议+服务器+端口+凭据+参数）。
+// nodeID 生成节点稳定指纹（复用 parser 的实现，避免两处算法漂移）。
 func nodeID(n types.Node) string {
-	raw := n.Protocol + "|" + n.Server + "|" + fmt.Sprint(n.Port) + "|" + n.Credential
-	if extra, err := json.Marshal(n.Raw); err == nil {
-		raw += "|" + string(extra)
-	}
-	sum := sha1.Sum([]byte(raw))
-	return hex.EncodeToString(sum[:])
+	return parser.Fingerprint(&n)
 }
 
 // subID 订阅 ID（URL 的短哈希）。

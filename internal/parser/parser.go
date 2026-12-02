@@ -840,6 +840,9 @@ func finalize(n *types.Node) {
 	n.ID = fingerprint(n)
 }
 
+// Fingerprint 生成节点稳定指纹（协议+服务器+端口+凭据+参数），供外部包复用。
+func Fingerprint(n *types.Node) string { return fingerprint(n) }
+
 func fingerprint(n *types.Node) string {
 	raw, _ := json.Marshal(n.Raw)
 	sum := sha1.Sum([]byte(n.Protocol + "|" + n.Server + "|" + strconv.Itoa(n.Port) + "|" + n.Credential + "|" + string(raw)))

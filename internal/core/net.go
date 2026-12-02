@@ -94,7 +94,16 @@ func socks5Dial(ctx context.Context, proxyAddr, target string) (net.Conn, error)
 
 // tlsClient 在已有连接上做 TLS 握手。
 func tlsClient(ctx context.Context, conn net.Conn, serverName string) (*tls.Conn, error) {
-	tc := tls.Client(conn, &tls.Config{ServerName: serverName, MinVersion: tls.VersionTLS12})
+	return tlsHandshake(ctx, conn, serverName, false)
+}
+
+// tlsHandshake 在已有连接上做 TLS 握手；insecure=true 时跳过证书校验（仅用于测延迟）。
+func tlsHandshake(ctx context.Context, conn net.Conn, serverName string, insecure bool) (*tls.Conn, error) {
+	tc := tls.Client(conn, &tls.Config{
+		ServerName:         serverName,
+		MinVersion:         tls.VersionTLS12,
+		InsecureSkipVerify: insecure,
+	})
 	if err := tc.HandshakeContext(ctx); err != nil {
 		return nil, err
 	}

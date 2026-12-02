@@ -118,7 +118,12 @@ func probePort(ctx context.Context, port int) types.Probe {
 	res := types.Probe{Port: port, At: time.Now().Unix()}
 	// 先测纯 TCP 握手延迟（经该节点连一个固定目标），这才是可横向比较的“延迟”；
 	// 出口 IP/国家仍需完整 HTTPS 实测，其耗时单独记录为 ProbeMs。
-	res.LatencyMs = tcpLatency(ctx, port, probeTCPTarget)
+	// 只测 SOCKS5 CONNECT 会被代理的“先回 success 再连上游”优化骗到（恒为 1ms），
+	// 必须做一次真实 TLS 往返才是可比较的延迟；TLS 失败再退回 TCP 握手值。
+	res.LatencyMs = tlsLatency(ctx, port, probeTCPTarget)
+	if res.LatencyMs <= 0 {
+		res.LatencyMs = tcpLatency(ctx, port, probeTCPTarget)
+	}
 	if ip, country, fullMs, err := probeByIPInfo(ctx, port); err == nil {
 		res.OK = true
 		res.ExitIP = ip
@@ -150,8 +155,37 @@ func probePort(ctx context.Context, port int) types.Probe {
 // probeTCPTarget 用于测握手延迟的固定目标：全球 anycast，稳定且不依赖 DNS 解析。
 const probeTCPTarget = "1.1.1.1:443"
 
-// tcpLatency 只测“经本地端口建立到目标的 TCP 连接”耗时（含 SOCKS5 握手），
-// 不涉及 TLS 与 HTTP，因此更接近网络 RTT，适合节点间横向比较。
+// tlsLatency 通过本地 mixed 端口对 target 做一次完整 TLS 握手，取两次中较小值。
+// 这是“真实可比较”的延迟：TLS 握手必须等上游节点返回数据，能反映节点链路 RTT。
+func tlsLatency(ctx context.Context, port int, target string) int {
+	cctx, cancel := context.WithTimeout(ctx, 8*time.Second)
+	defer cancel()
+	best := 0
+	for i := 0; i < 2; i++ {
+		start := time.Now()
+		conn, err := socks5Dial(cctx, fmt.Sprintf("127.0.0.1:%d", port), target)
+		if err != nil {
+			continue
+		}
+		tlsConn, err := tlsHandshake(cctx, conn, "one.one.one.one", true)
+		if err != nil {
+			_ = conn.Close()
+			continue
+		}
+		ms := int(time.Since(start).Milliseconds())
+		_ = tlsConn.Close()
+		if ms <= 0 {
+			ms = 1
+		}
+		if best == 0 || ms < best {
+			best = ms
+		}
+	}
+	return best
+}
+
+// tcpLatency 只测“经本地端口建立到目标的 TCP 连接”耗时（含 SOCKS5 握手）。
+// 注意：部分代理会先回 SOCKS5 success 再连上游，这个值可能只有 1ms，仅作兜底。
 func tcpLatency(ctx context.Context, port int, target string) int {
 	cctx, cancel := context.WithTimeout(ctx, 6*time.Second)
 	defer cancel()

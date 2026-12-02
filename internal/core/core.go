@@ -5,7 +5,6 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"strings"
 	"sync"
 	"time"
 
@@ -333,13 +332,3 @@ func headInts(in []int, n int) []int {
 	}
 	return in[:n]
 }
-
-// headStrings 取切片前 n 个元素。
-func headStrings(in []string, n int) []string {
-	if len(in) <= n {
-		return in
-	}
-	return in[:n]
-}
-
-var _ = strings.TrimSpace

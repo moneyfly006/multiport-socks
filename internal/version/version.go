@@ -18,7 +18,7 @@ import (
 // 发布时可用 ldflags 覆盖，例如：
 //
 //	go build -ldflags "-X github.com/moneyfly006/multiport-socks/internal/version.Version=0.2.1"
-var Version = "0.2.1"
+var Version = "0.2.2"
 
 // 自动更新只访问本仓库的 Releases。
 const (

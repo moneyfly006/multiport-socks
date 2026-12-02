@@ -1,4 +1,4 @@
-import { api, isMock } from './api'
+import { api, showMockBadge } from './api'
 import './style.css'
 import { escapeHtml } from './escape'
 import {
@@ -41,10 +41,10 @@ function navBtn(page: PageName): string {
 function shellHTML(): string {
   return `
     <aside class="sidebar">
-      <div class="brand"><div class="brand-mark">MP</div><div><strong>MultiPort</strong><span>SOCKS</span></div>${isMock ? '<b class="mock-badge">MOCK</b>' : ''}</div>
+      <div class="brand"><div class="brand-mark">MP</div><div><strong>MultiPort</strong><span>SOCKS</span></div>${showMockBadge ? '<b class="mock-badge">MOCK</b>' : ''}</div>
       <nav>${(['ports', 'subs', 'settings', 'logs'] as PageName[]).map(navBtn).join('')}</nav>
       <div class="side-foot">
-        <button type="button" id="appVersion" class="app-version" title="点击检查更新">应用 ${escapeHtml(appVersion ? formatVersion(appVersion) : 'v0.2.0')}</button>
+        <button type="button" id="appVersion" class="app-version" title="点击检查更新">应用 ${escapeHtml(appVersion ? formatVersion(appVersion) : 'v0.2.2')}</button>
         <strong class="kernel-version" title="${escapeHtml(app.kernelVersion || 'mihomo')}">${escapeHtml(app.kernelVersion || 'mihomo')}</strong>
         <small>GPL-3.0 · 只监听 127.0.0.1</small>
       </div>

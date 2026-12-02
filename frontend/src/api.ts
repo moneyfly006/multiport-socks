@@ -193,7 +193,10 @@ function mockSubscriptions(now: number): Subscription[] {
 
 function makeMock(): GoApp {
   const now = Math.floor(Date.now() / 1000)
-  const empty = new URLSearchParams(location.search).get('empty') === '1'
+  const params = new URLSearchParams(location.search)
+  const empty = params.get('empty') === '1'
+  // 测试用：?noupdate=1 关闭 mock 的“发现新版本”弹窗，避免遮挡页面交互。
+  const noUpdate = params.get('noupdate') === '1'
   const rows = Math.max(0, Math.min(2000, Number(new URLSearchParams(location.search).get('rows') || '110') || 110))
   const initialPorts = empty ? [] : mockPorts(rows)
   const manualNodeIDs = new Set<string>()
@@ -223,12 +226,12 @@ function makeMock(): GoApp {
   const delay = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms))
 
   // mock 自动更新：检查固定返回 0.2.1，下载用定时器模拟进度。
-  const mockAppVersion = '0.2.1'
+  const mockAppVersion = '0.2.2'
   const mockUpdate = emptyUpdateStatus()
   const mockRelease: UpdateCheckResult = {
     current: mockAppVersion,
     latest: '0.2.1',
-    hasUpdate: true,
+    hasUpdate: !noUpdate,
     url: 'https://github.com/moneyfly006/multiport-socks/releases/latest',
     notes: 'mock 模式：演示自动更新流程（不会真的下载/替换程序）。',
     publishedAt: new Date().toISOString(),
@@ -449,6 +452,12 @@ function makeMock(): GoApp {
         current: mockAppVersion,
         checkedAt: Math.floor(Date.now() / 1000),
       }
+      if (!result.hasUpdate) {
+        mockUpdate.state = 'latest'
+        mockUpdate.check = result
+        mockUpdate.message = `当前已是最新版本 v${mockAppVersion}`
+        return result
+      }
       mockUpdate.state = 'available'
       mockUpdate.check = result
       mockUpdate.message = `发现新版本 v${result.latest}（当前 v${mockAppVersion}）`
@@ -522,4 +531,6 @@ function makeMock(): GoApp {
 }
 
 export const isMock = !window.go?.main?.App
+// 截图/演示用：?badge=0 隐藏 MOCK 角标（不影响 mock 行为）。
+export const showMockBadge = isMock && new URLSearchParams(location.search).get('badge') !== '0'
 export const api: GoApp = window.go?.main?.App ?? makeMock()

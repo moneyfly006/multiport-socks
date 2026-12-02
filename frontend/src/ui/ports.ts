@@ -257,7 +257,7 @@ function rowHTML(p: PortView): string {
     <td class="clip" title="${escapeHtml(p.name)}">${escapeHtml(p.name)}${manual ? '<span class="manual-tag">手动</span>' : ''}</td>
     <td><span class="protocol">${escapeHtml(p.protocol)}</span></td>
     <td class="mono" data-f="exit">${escapeHtml(p.exitIp || '—')}${p.exitIp && p.exitCountry ? `<span class="exit-cc">${escapeHtml(p.exitCountry)}</span>` : ''}</td>
-    <td class="latency ${p.latencyMs > 300 ? 'slow' : ''}" data-f="latency" title="TCP 握手延迟 ${p.latencyMs || '-'}ms${p.probeMs ? ` · 出口实测全链路 ${p.probeMs}ms` : ''}">${p.latencyMs ? `${p.latencyMs}ms` : '—'}</td>
+    <td class="latency ${p.latencyMs > 300 ? 'slow' : ''}" data-f="latency" title="出口链路延迟（TLS 往返）${p.latencyMs || '-'}ms${p.probeMs ? ` · 出口实测全链路 ${p.probeMs}ms` : ''}">${p.latencyMs ? `${p.latencyMs}ms` : '—'}</td>
     <td data-f="status"><span class="status" title="${escapeHtml(hint)}"><i class="state-dot ${p.state}" title="${escapeHtml(hint)}"></i>${stateLabelOf(p)}</span></td>
     <td><div class="row-actions"><button class="copy-row" data-copy="${p.port}" data-f="copy" title="${escapeHtml(lineOf(p, ui.copyFormat))}">复制</button>${manual ? `<button class="delete-row" data-delete-node="${escapeHtml(p.nodeId)}">删除</button>` : ''}</div></td>
   </tr>`
@@ -309,7 +309,7 @@ function updateRow(tr: HTMLTableRowElement, p: PortView): void {
   const latency = tr.querySelector<HTMLElement>('[data-f="latency"]')
   if (latency) {
     latency.classList.toggle('slow', p.latencyMs > 300)
-    latency.title = `TCP 握手延迟 ${p.latencyMs || '-'}ms${p.probeMs ? ` · 出口实测全链路 ${p.probeMs}ms` : ''}`
+    latency.title = `出口链路延迟（TLS 往返）${p.latencyMs || '-'}ms${p.probeMs ? ` · 出口实测全链路 ${p.probeMs}ms` : ''}`
     latency.textContent = p.latencyMs ? `${p.latencyMs}ms` : '—'
   }
   const status = tr.querySelector<HTMLElement>('[data-f="status"]')
