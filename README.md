@@ -13,6 +13,18 @@ Windows / macOS 桌面应用 · 内嵌 mihomo 内核 · 不需要 v2rayN / Clash
 ![Go](https://img.shields.io/badge/Go-1.26-00ADD8)
 ![License](https://img.shields.io/badge/license-GPL--3.0-green)
 
+## 下载
+
+[![macOS ARM64 · DMG](https://img.shields.io/badge/macOS_ARM64-DMG-000000?logo=apple&logoColor=white)](https://github.com/moneyfly006/multiport-socks/releases/download/v0.3.1/multiport-socks-macos-arm64.dmg)
+[![macOS ARM64 · ZIP](https://img.shields.io/badge/macOS_ARM64-ZIP-555555?logo=apple&logoColor=white)](https://github.com/moneyfly006/multiport-socks/releases/download/v0.3.1/multiport-socks-macos-arm64.zip)
+[![Windows x64 · 绿色版 EXE](https://img.shields.io/badge/Windows_x64-Portable_EXE-0078D4?logo=windows&logoColor=white)](https://github.com/moneyfly006/multiport-socks/releases/download/v0.3.1/multiport-socks-windows-amd64.exe)
+[![Windows x64 · 安装包](https://img.shields.io/badge/Windows_x64-Setup_EXE-0078D4?logo=windows&logoColor=white)](https://github.com/moneyfly006/multiport-socks/releases/download/v0.3.1/multiport-socks-windows-amd64-setup.exe)
+[![Windows x64 · ZIP](https://img.shields.io/badge/Windows_x64-ZIP-555555?logo=windows&logoColor=white)](https://github.com/moneyfly006/multiport-socks/releases/download/v0.3.1/multiport-socks-windows-amd64.zip)
+
+> **macOS**：下载 DMG 或 ZIP，把 `SOCKS矩阵.app` 拖进「应用程序」即可（未做公证，首次需右键 →「打开」）。
+> **Windows**：绿色版 EXE 双击即用、无需安装；或下载安装包（开始菜单 + 卸载项）。
+> 文件区别、amd64/x86 说明见下方「下载哪个文件」。当前版本：`v0.3.1`。
+
 ![端口页](docs/screenshot-ports.png)
 
 ## 软件界面
