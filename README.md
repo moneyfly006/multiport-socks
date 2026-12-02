@@ -15,6 +15,20 @@ Windows / macOS 桌面应用 · 内嵌 mihomo 内核 · 不需要 v2rayN / Clash
 
 ![端口页](docs/screenshot-ports.png)
 
+## 软件界面
+
+| 出口端口 | 订阅管理 |
+| --- | --- |
+| ![出口端口](docs/screenshot-ports.png) | ![订阅管理](docs/screenshot-subscriptions.png) |
+| 110 个节点 = 110 个固定本地端口，可搜索、按国家筛选、一键复制 | 订阅与手动节点统一管理，可刷新、编辑、查看流量与到期 |
+
+| 应用设置 | 运行日志 |
+| --- | --- |
+| ![应用设置](docs/screenshot-settings.png) | ![运行日志](docs/screenshot-logs.png) |
+| 起始端口、刷新间隔、出口实测、DNS、托盘与关于/清理 | 内核与订阅事件日志，便于排查某个端口为何不可用 |
+
+> 截图使用合成演示数据（ExampleVPN 节点、`example.com` 示例订阅），不含任何真实节点或订阅信息。
+
 ---
 
 ## 解决的问题
