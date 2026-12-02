@@ -13,6 +13,7 @@ on:
 jobs:
   windows:
     runs-on: windows-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -52,7 +53,7 @@ jobs:
           if-no-files-found: error
 
   macos:
-    runs-on: macos-latest
+    runs-on: macos-14
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -88,9 +89,9 @@ jobs:
           if-no-files-found: error
 
   release:
-    # 发布由 release 流程手工执行（gh release create）；
-    # 这里保留可选手动触发，避免与手工发布重复创建同名 Release。
-    if: github.event_name == 'workflow_dispatch' && inputs.publish == true
+    # Windows 与 macOS 两个 job 并行构建；两个都成功后，这里一次性发布同一个 Release。
+    # 允许重复运行：已存在同 tag 的 Release 时更新并覆盖同名附件。
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.publish == true)
     needs: [windows, macos]
     runs-on: ubuntu-latest
     permissions:
@@ -107,3 +108,5 @@ jobs:
           generate_release_notes: true
           draft: false
           prerelease: false
+          allowUpdates: true
+          overwrite_files: true
