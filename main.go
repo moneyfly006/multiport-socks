@@ -47,7 +47,15 @@ func main() {
 		OnStartup:         app.Startup,
 		OnShutdown:        app.Shutdown,
 		HideWindowOnClose: hideOnClose,
-		Bind:              []interface{}{app},
+		// 单实例锁：再次打开 App（Finder/程序坞/命令行）只唤起已有窗口，
+		// 避免出现多个进程各自占用端口、却分不清该退哪一个。
+		SingleInstanceLock: &options.SingleInstanceLock{
+			UniqueId: "com.moneyfly006.multiportsocks",
+			OnSecondInstanceLaunch: func(_ options.SecondInstanceData) {
+				app.ShowMainWindow()
+			},
+		},
+		Bind: []interface{}{app},
 	})
 	if err != nil {
 		log.Fatalf("run: %v", err)

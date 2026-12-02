@@ -35,6 +35,8 @@ export function QuitApp():Promise<void>;
 
 export function Refresh():Promise<void>;
 
+export function ShowMainWindow():Promise<void>;
+
 export function Start():Promise<void>;
 
 export function StartUpdate():Promise<void>;

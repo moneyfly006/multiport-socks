@@ -7,6 +7,8 @@ import {
   appVersion,
   formatTime,
   loadAppVersion,
+  logs,
+  manualNodeIDs,
   refreshLogs,
   refreshState,
   startPolling,
@@ -17,7 +19,7 @@ import {
   type PageName,
 } from './state'
 import { formatVersion } from './types'
-import { renderPorts } from './ui/ports'
+import { renderPorts, updatePortsDynamic } from './ui/ports'
 import { renderSubs } from './ui/subscriptions'
 import { renderSettings, settingsDirty } from './ui/settings'
 import { renderLogs } from './ui/logs'
@@ -127,37 +129,73 @@ function paintTopbar() {
 }
 
 let lastPage: PageName | null = null
-let lastScroll = 0
+let lastPageSig = ''
+let shellBuilt = false
+
+// 只影响顶栏/页内结构的字段；这些没变时端口页不重建，只做行内增量更新。
+function pageSignature(): string {
+  switch (ui.page) {
+    case 'ports':
+      return [app.running, app.probing, ui.busy, app.portCount, app.countryCount, app.lastError, ui.search, ui.country, ui.copyFormat, app.subscriptions.length, manualNodeIDs.size, ui.onboardingImport?.failed ?? -1].join('|')
+    case 'subs':
+      return [ui.busy, ui.subscriptionImportMode, app.subscriptions.length, JSON.stringify(app.subscriptions), JSON.stringify(ui.subsImport), app.nodeCount].join('|')
+    case 'settings':
+      return [ui.busy, JSON.stringify(app.settings), appVersion, app.kernelVersion].join('|')
+    default:
+      return [logs.length, logs[logs.length - 1] || '', ui.showLineNumbers ? 1 : 0, ui.busy].join('|')
+  }
+}
+
+function renderActivePage(page: HTMLElement): void {
+  if (ui.page === 'ports') renderPorts(page)
+  else if (ui.page === 'subs') renderSubs(page)
+  else if (ui.page === 'settings') renderSettings(page)
+  else renderLogs(page)
+}
 
 function paint() {
+  // 外壳（侧栏/顶栏）只构建一次；之后轮询只更新内容，避免整页重建导致滚动卡顿。
+  if (!shellBuilt) {
+    root.innerHTML = shellHTML()
+    bindShell()
+    shellBuilt = true
+    lastPage = null
+  }
+  const page = root.querySelector<HTMLElement>('#page')
+  if (!page) return
+
   const active = document.activeElement
   const tag = active?.tagName || ''
   const editing = tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA'
   const samePage = lastPage === ui.page
-  // 正在输入时不重建主区，避免 1s 轮询打断搜索 / 表单；设置页有未保存改动时同样保留。
+  const sig = pageSignature()
+
+  // 正在输入：只更新顶栏（端口页顺带增量更新行），绝不重建表单。
   if (samePage && editing) {
+    if (ui.page === 'ports') updatePortsDynamic(page)
     paintTopbar()
     return
   }
+  // 设置页有未保存改动：保留用户输入。
   if (samePage && ui.page === 'settings' && settingsDirty) {
     paintTopbar()
     return
   }
+  // 页面结构没变化：端口页只做行内更新（不重建 DOM），其它页只刷顶栏。
+  if (samePage && sig === lastPageSig) {
+    if (ui.page === 'ports') updatePortsDynamic(page)
+    paintTopbar()
+    return
+  }
 
-  const current = root.querySelector<HTMLElement>('#page')
-  if (current) lastScroll = current.scrollTop
+  const scroll = page.scrollTop
   const changedPage = !samePage
-
-  root.innerHTML = shellHTML()
-  const page = root.querySelector<HTMLElement>('#page')!
-  if (ui.page === 'ports') renderPorts(page)
-  if (ui.page === 'subs') renderSubs(page)
-  if (ui.page === 'settings') renderSettings(page)
-  if (ui.page === 'logs') renderLogs(page)
-  bindShell()
-  paintTopbar()
-  if (!changedPage) page.scrollTop = lastScroll
+  page.innerHTML = ''
+  renderActivePage(page)
+  if (!changedPage) page.scrollTop = scroll
   lastPage = ui.page
+  lastPageSig = sig
+  paintTopbar()
 }
 
 subscribe(paint)

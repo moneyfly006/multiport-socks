@@ -142,16 +142,20 @@ function bindTable(root: HTMLElement, rows: PortView[]) {
   root.querySelector('#startNow')?.addEventListener('click', () => {
     void act('start', () => api.Start(), '端口已启动')
   })
+  // 搜索防抖：输入时只记状态，停顿 150ms 后再重建表格，避免每敲一个字都重绘 100+ 行。
+  let searchTimer = 0
   const search = root.querySelector<HTMLInputElement>('#search')
   search?.addEventListener('input', () => {
     ui.search = search.value
-    const value = search.value
-    renderPorts(root)
-    const next = root.querySelector<HTMLInputElement>('#search')
-    if (next) {
-      next.focus()
-      next.setSelectionRange(value.length, value.length)
-    }
+    window.clearTimeout(searchTimer)
+    searchTimer = window.setTimeout(() => {
+      renderPorts(root)
+      const next = root.querySelector<HTMLInputElement>('#search')
+      if (next) {
+        next.focus()
+        next.setSelectionRange(ui.search.length, ui.search.length)
+      }
+    }, 150)
   })
   root.querySelector<HTMLSelectElement>('#country')?.addEventListener('change', (e) => {
     ui.country = (e.target as HTMLSelectElement).value
@@ -159,6 +163,7 @@ function bindTable(root: HTMLElement, rows: PortView[]) {
   })
   root.querySelector<HTMLSelectElement>('#fmt')?.addEventListener('change', (e) => {
     ui.copyFormat = (e.target as HTMLSelectElement).value as CopyFormat
+    renderPorts(root)
   })
   root.querySelector('#copyAll')?.addEventListener('click', async () => {
     if (!rows.length) return
@@ -223,24 +228,95 @@ function formatLabel(fmt: CopyFormat): string {
   }
 }
 
-function rowHTML(p: PortView): string {
+function hintText(p: PortView): string {
   const bad = mismatch(p)
-  const manual = manualNodeIDs.has(p.nodeId)
   const exitInfo = p.exitIp
     ? `实测出口 ${p.exitIp} · ${p.exitCountry || '未知国家'}`
     : p.state === 'online'
       ? '尚未实测出口'
       : '节点不可用'
-  const hint = p.err || (bad ? `虚标：节点标注 ${p.countryCode || p.country}，${exitInfo}` : exitInfo)
-  const stateLabel = p.state === 'online' ? '在线' : p.state === 'error' ? '失败' : '离线'
-  return `<tr class="${bad ? 'mismatch' : ''}" title="${escapeHtml(hint)}">
+  return p.err || (bad ? `虚标：节点标注 ${p.countryCode || p.country}，${exitInfo}` : exitInfo)
+}
+
+// dynKey 描述一行里会随轮询变化的所有字段；key 相同即跳过该行 DOM 更新。
+function dynKey(p: PortView): string {
+  return [p.state, p.exitIp, p.exitCountry, p.latencyMs, p.probeMs || 0, p.err || '', p.countryCode, manualNodeIDs.has(p.nodeId) ? 1 : 0].join('|')
+}
+
+function stateLabelOf(p: PortView): string {
+  return p.state === 'online' ? '在线' : p.state === 'error' ? '失败' : '离线'
+}
+
+function rowHTML(p: PortView): string {
+  const bad = mismatch(p)
+  const manual = manualNodeIDs.has(p.nodeId)
+  const hint = hintText(p)
+  return `<tr class="${bad ? 'mismatch' : ''}" data-port="${p.port}" data-k="${escapeHtml(dynKey(p))}" title="${escapeHtml(hint)}">
     <td class="mono port"><strong>${p.port}</strong></td>
-    <td><span class="flag">${escapeHtml(p.flag || '')}</span> ${escapeHtml(p.country || '未知')}${bad ? '<span class="warning-tag">虚标</span>' : ''}</td>
+    <td data-f="country"><span class="flag">${escapeHtml(p.flag || '')}</span> ${escapeHtml(p.country || '未知')}${bad ? '<span class="warning-tag">虚标</span>' : ''}</td>
     <td class="clip" title="${escapeHtml(p.name)}">${escapeHtml(p.name)}${manual ? '<span class="manual-tag">手动</span>' : ''}</td>
     <td><span class="protocol">${escapeHtml(p.protocol)}</span></td>
-    <td class="mono">${escapeHtml(p.exitIp || '—')}${p.exitIp && p.exitCountry ? `<span class="exit-cc">${escapeHtml(p.exitCountry)}</span>` : ''}</td>
-    <td class="latency ${p.latencyMs > 300 ? 'slow' : ''}" title="TCP 握手延迟 ${p.latencyMs || '-'}ms${p.probeMs ? ` · 出口实测全链路 ${p.probeMs}ms` : ''}">${p.latencyMs ? `${p.latencyMs}ms` : '—'}</td>
-    <td><span class="status" title="${escapeHtml(hint)}"><i class="state-dot ${p.state}" title="${escapeHtml(hint)}"></i>${stateLabel}</span></td>
-    <td><div class="row-actions"><button class="copy-row" data-copy="${p.port}" title="${escapeHtml(lineOf(p, ui.copyFormat))}">复制</button>${manual ? `<button class="delete-row" data-delete-node="${escapeHtml(p.nodeId)}">删除</button>` : ''}</div></td>
+    <td class="mono" data-f="exit">${escapeHtml(p.exitIp || '—')}${p.exitIp && p.exitCountry ? `<span class="exit-cc">${escapeHtml(p.exitCountry)}</span>` : ''}</td>
+    <td class="latency ${p.latencyMs > 300 ? 'slow' : ''}" data-f="latency" title="TCP 握手延迟 ${p.latencyMs || '-'}ms${p.probeMs ? ` · 出口实测全链路 ${p.probeMs}ms` : ''}">${p.latencyMs ? `${p.latencyMs}ms` : '—'}</td>
+    <td data-f="status"><span class="status" title="${escapeHtml(hint)}"><i class="state-dot ${p.state}" title="${escapeHtml(hint)}"></i>${stateLabelOf(p)}</span></td>
+    <td><div class="row-actions"><button class="copy-row" data-copy="${p.port}" data-f="copy" title="${escapeHtml(lineOf(p, ui.copyFormat))}">复制</button>${manual ? `<button class="delete-row" data-delete-node="${escapeHtml(p.nodeId)}">删除</button>` : ''}</div></td>
   </tr>`
 }
+
+// updatePortsDynamic 只改变化了的单元格（出口 IP/延迟/状态/虚标），
+// 不重建表格：这是 100+ 节点滚动不卡的关键。
+export function updatePortsDynamic(root: HTMLElement): void {
+  const tbody = root.querySelector('tbody')
+  if (!tbody) return
+  const rows = filtered()
+  const trs = Array.from(tbody.querySelectorAll<HTMLTableRowElement>('tr[data-port]'))
+  if (trs.length !== rows.length) {
+    renderPorts(root)
+    return
+  }
+  for (let i = 0; i < rows.length; i++) {
+    if (Number(trs[i].dataset.port) !== rows[i].port) {
+      renderPorts(root)
+      return
+    }
+  }
+  const manualDeleteChanged = rows.some((p, i) => manualNodeIDs.has(p.nodeId) !== !!trs[i].querySelector('[data-delete-node]'))
+  if (manualDeleteChanged) {
+    renderPorts(root)
+    return
+  }
+  for (let i = 0; i < rows.length; i++) updateRow(trs[i], rows[i])
+  const count = root.querySelector('#copyAll .count')
+  if (count) count.textContent = String(rows.length)
+}
+
+function updateRow(tr: HTMLTableRowElement, p: PortView): void {
+  const key = dynKey(p)
+  if (tr.dataset.k === key) return
+  tr.dataset.k = key
+  const bad = mismatch(p)
+  tr.classList.toggle('mismatch', bad)
+  const hint = hintText(p)
+  tr.title = hint
+  const country = tr.querySelector<HTMLElement>('[data-f="country"]')
+  if (country) {
+    country.innerHTML = `<span class="flag">${escapeHtml(p.flag || '')}</span> ${escapeHtml(p.country || '未知')}${bad ? '<span class="warning-tag">虚标</span>' : ''}`
+  }
+  const exit = tr.querySelector<HTMLElement>('[data-f="exit"]')
+  if (exit) {
+    exit.innerHTML = `${escapeHtml(p.exitIp || '—')}${p.exitIp && p.exitCountry ? `<span class="exit-cc">${escapeHtml(p.exitCountry)}</span>` : ''}`
+  }
+  const latency = tr.querySelector<HTMLElement>('[data-f="latency"]')
+  if (latency) {
+    latency.classList.toggle('slow', p.latencyMs > 300)
+    latency.title = `TCP 握手延迟 ${p.latencyMs || '-'}ms${p.probeMs ? ` · 出口实测全链路 ${p.probeMs}ms` : ''}`
+    latency.textContent = p.latencyMs ? `${p.latencyMs}ms` : '—'
+  }
+  const status = tr.querySelector<HTMLElement>('[data-f="status"]')
+  if (status) {
+    status.innerHTML = `<span class="status" title="${escapeHtml(hint)}"><i class="state-dot ${p.state}" title="${escapeHtml(hint)}"></i>${stateLabelOf(p)}</span>`
+  }
+  const copy = tr.querySelector<HTMLButtonElement>('[data-f="copy"]')
+  if (copy) copy.title = lineOf(p, ui.copyFormat)
+}
+

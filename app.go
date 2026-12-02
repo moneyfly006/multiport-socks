@@ -14,6 +14,7 @@ import (
 	"github.com/moneyfly006/multiport-socks/internal/core"
 	"github.com/moneyfly006/multiport-socks/internal/types"
 	"github.com/moneyfly006/multiport-socks/internal/version"
+	wailsruntime "github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
 // App 是暴露给前端（window.go.main.App）的 Wails 绑定对象。
@@ -84,6 +85,15 @@ func (a *App) autoCheckUpdate() {
 			log.Printf("当前已是最新版本 %s", version.Display())
 		}
 	}()
+}
+
+// ShowMainWindow 显示并聚焦主窗口（托盘「显示」、二次启动唤起作用）。
+func (a *App) ShowMainWindow() {
+	if a.ctx == nil {
+		return
+	}
+	wailsruntime.WindowShow(a.ctx)
+	wailsruntime.WindowUnminimise(a.ctx)
 }
 
 // QuitApp 立即退出应用（前端「退出应用」按钮 / 菜单调用）。

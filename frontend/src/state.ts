@@ -147,22 +147,36 @@ function normalizeState(raw: unknown): AppState {
 
 let fetching = false
 
+let lastStateJSON = ''
+let lastLogsJSON = ''
+
 export async function refreshState() {
   if (fetching) return
   fetching = true
   try {
-    app = normalizeState(await api.GetState())
-    if (app.probing) startProbeWatch()
+    const next = normalizeState(await api.GetState())
+    const json = JSON.stringify(next)
+    app = next
+    if (next.probing) startProbeWatch()
     else stopProbeWatch()
-    emit()
+    // 数据没变就不触发重绘：轮询每秒一次，避免无意义的重建。
+    if (json !== lastStateJSON) {
+      lastStateJSON = json
+      emit()
+    }
   } finally {
     fetching = false
   }
 }
 
 export async function refreshLogs() {
-  logs = (await api.GetLogs()) || []
-  emit()
+  const next = (await api.GetLogs()) || []
+  const json = JSON.stringify(next)
+  logs = next
+  if (json !== lastLogsJSON) {
+    lastLogsJSON = json
+    emit()
+  }
 }
 
 // 包一层操作：loading、busy 互斥、失败 toast、成功后自动拉最新 state。

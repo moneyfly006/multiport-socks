@@ -66,6 +66,10 @@ export function Refresh() {
   return window['go']['main']['App']['Refresh']();
 }
 
+export function ShowMainWindow() {
+  return window['go']['main']['App']['ShowMainWindow']();
+}
+
 export function Start() {
   return window['go']['main']['App']['Start']();
 }

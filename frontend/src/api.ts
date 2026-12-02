@@ -146,8 +146,8 @@ function jsonEntries(value: unknown): Array<{ name: string; protocol: string }> 
   return entries
 }
 
-function mockPorts(): PortView[] {
-  return Array.from({ length: 110 }, (_, i) => {
+function mockPorts(count = 110): PortView[] {
+  return Array.from({ length: count }, (_, i) => {
     const [country, countryCode, flag] = countries[i % countries.length]
     const failed = i % 19 === 0
     const offline = !failed && i % 13 === 0
@@ -194,7 +194,8 @@ function mockSubscriptions(now: number): Subscription[] {
 function makeMock(): GoApp {
   const now = Math.floor(Date.now() / 1000)
   const empty = new URLSearchParams(location.search).get('empty') === '1'
-  const initialPorts = empty ? [] : mockPorts()
+  const rows = Math.max(0, Math.min(2000, Number(new URLSearchParams(location.search).get('rows') || '110') || 110))
+  const initialPorts = empty ? [] : mockPorts(rows)
   const manualNodeIDs = new Set<string>()
   const logs: string[] = [
     '20:20:01  应用启动，数据目录已就绪',
@@ -222,7 +223,7 @@ function makeMock(): GoApp {
   const delay = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms))
 
   // mock 自动更新：检查固定返回 0.2.1，下载用定时器模拟进度。
-  const mockAppVersion = '0.2.0'
+  const mockAppVersion = '0.2.1'
   const mockUpdate = emptyUpdateStatus()
   const mockRelease: UpdateCheckResult = {
     current: mockAppVersion,
