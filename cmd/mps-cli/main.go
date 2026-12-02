@@ -7,9 +7,11 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"net/url"
 	"os"
 	"os/signal"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"syscall"
 	"time"
@@ -104,7 +106,7 @@ func main() {
 
 	// 结果写文件便于脚本断言
 	if out := os.Getenv("MPS_RESULT_FILE"); out != "" {
-		b, _ := json.MarshalIndent(st, "", "  ")
+		b, _ := json.MarshalIndent(maskState(st), "", "  ")
 		_ = os.WriteFile(out, b, 0o644)
 	}
 
@@ -167,6 +169,33 @@ func waitProbe(ctx context.Context, c *core.Core) {
 
 func dump(c *core.Core) {
 	st := c.State()
-	b, _ := json.MarshalIndent(st, "", "  ")
+	b, _ := json.MarshalIndent(maskState(st), "", "  ")
 	fmt.Fprintln(os.Stderr, string(b))
+}
+
+// maskState 把订阅 URL 与 lastStatus 中的凭据脱敏，避免 CLI 日志/结果文件泄露 token。
+func maskState(st types.AppState) types.AppState {
+	subs := make([]types.Subscription, len(st.Subscriptions))
+	for i, sub := range st.Subscriptions {
+		sub.URL = maskURL(sub.URL)
+		sub.LastStatus = maskURLText(sub.LastStatus)
+		subs[i] = sub
+	}
+	st.Subscriptions = subs
+	return st
+}
+
+func maskURL(raw string) string {
+	u, err := url.Parse(raw)
+	if err != nil || u.Host == "" {
+		return "***"
+	}
+	return u.Scheme + "://" + u.Host + "/***"
+}
+
+var tokenLikeRe = regexp.MustCompile(`(?i)([?&](?:token|key|auth|passwd|password|secret)=)[^&\s"']*`)
+
+func maskURLText(s string) string {
+	s = regexp.MustCompile(`://[^/@\s]+@`).ReplaceAllString(s, "://***@")
+	return tokenLikeRe.ReplaceAllString(s, "${1}***")
 }

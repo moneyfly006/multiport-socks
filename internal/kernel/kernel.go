@@ -184,18 +184,36 @@ func waitPortsReleased(ports []int, timeout time.Duration) {
 }
 
 // Applied 返回实际在监听的端口（逐个 TCP 探测）。
+// 启动/热重载后 listener 可能还在绑定中，对未探测到的端口做几次短重试，
+// 避免把"尚未就绪"误判为"端口缺失"（大订阅时尤其明显）。
 func (e *embedded) Applied() ([]int, error) {
 	e.mu.Lock()
 	ports := append([]int(nil), e.ports...)
 	e.mu.Unlock()
-	var out []int
-	for _, p := range ports {
-		conn, err := net.DialTimeout("tcp", fmt.Sprintf("127.0.0.1:%d", p), 250*time.Millisecond)
-		if err != nil {
-			continue
+	live := make(map[int]bool, len(ports))
+	probe := func() {
+		for _, p := range ports {
+			if live[p] {
+				continue
+			}
+			conn, err := net.DialTimeout("tcp", fmt.Sprintf("127.0.0.1:%d", p), 250*time.Millisecond)
+			if err != nil {
+				continue
+			}
+			_ = conn.Close()
+			live[p] = true
 		}
-		_ = conn.Close()
-		out = append(out, p)
+	}
+	probe()
+	for attempt := 0; attempt < 3 && len(live) < len(ports); attempt++ {
+		time.Sleep(120 * time.Millisecond)
+		probe()
+	}
+	out := make([]int, 0, len(live))
+	for _, p := range ports {
+		if live[p] {
+			out = append(out, p)
+		}
 	}
 	return out, nil
 }

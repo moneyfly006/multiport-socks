@@ -35,7 +35,7 @@ export function renderSettings(root: HTMLElement) {
       </section>
       <section class="card setting-section" id="about">
         <header><div><h2>关于</h2><p>版本信息、自动更新与本地数据管理。</p></div></header>
-        <div class="setting-row"><div><strong>应用版本</strong><small>当前安装的 SOCKS矩阵 版本；可以立即检查更新。</small></div><div class="about-actions"><span class="mono">${escapeHtml(appVersion ? formatVersion(appVersion) : 'v0.3.2')}</span><button type="button" id="aboutCheck">检查更新</button></div></div>
+        <div class="setting-row"><div><strong>应用版本</strong><small>当前安装的 SOCKS矩阵 版本；可以立即检查更新。</small></div><div class="about-actions"><span class="mono">${escapeHtml(appVersion ? formatVersion(appVersion) : 'v0.3.3')}</span><button type="button" id="aboutCheck">检查更新</button></div></div>
         <div class="setting-row"><div><strong>内核版本</strong><small>内嵌 mihomo 内核，随应用一起发布，无需单独安装。</small></div><div class="about-actions"><span class="mono about-kernel">${escapeHtml(app.kernelVersion || 'mihomo')}</span></div></div>
         <div class="setting-row"><div><strong>数据目录</strong><small>订阅、节点、端口映射、设置与内核缓存都保存在这里。</small></div><button type="button" id="aboutDir">打开数据目录</button></div>
         <div class="setting-row"><div><strong>清除本地数据 / 缓存</strong><small>删除订阅、节点、端口映射、设置、内核缓存与更新临时文件。操作不可撤销，需要二次确认。</small></div><button type="button" id="aboutClean" class="danger">清除本地数据</button></div>
