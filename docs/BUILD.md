@@ -31,9 +31,8 @@ go test ./... -count=1
 
 ### 端到端（不开 GUI）
 ```bash
-./scripts/e2e.sh
-# 或自定义订阅
-SUB="https://example.com/sub?token=xxx" BASE=20000 ./scripts/e2e.sh
+SUB="你的订阅地址" ./scripts/e2e.sh
+SUB="你的订阅地址" BASE=20000 ./scripts/e2e.sh
 ```
 期望输出末行：`E2E OK ports=N online>=80% countries=M`
 
