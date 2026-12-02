@@ -9,7 +9,7 @@
   "info": {
     "companyName": "moneyfly006",
     "productName": "SOCKS矩阵",
-    "productVersion": "0.3.0",
+    "productVersion": "0.3.1",
     "copyright": "GPL-3.0",
     "comments": "订阅驱动的多端口 SOCKS5/HTTP 本地代理，一节点一端口。"
   },
