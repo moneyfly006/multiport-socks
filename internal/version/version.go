@@ -7,7 +7,9 @@
 package version
 
 import (
+	"errors"
 	"fmt"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -18,7 +20,7 @@ import (
 // 发布时可用 ldflags 覆盖，例如：
 //
 //	go build -ldflags "-X github.com/moneyfly006/multiport-socks/internal/version.Version=0.2.1"
-var Version = "0.3.1"
+var Version = "0.3.2"
 
 // 自动更新只访问本仓库的 Releases。
 const (
@@ -31,6 +33,8 @@ const (
 	githubAPIBase = "https://api.github.com"
 	// releasesAPI 最新 Release 接口。
 	releasesAPI = githubAPIBase + "/repos/" + RepoOwner + "/" + RepoName + "/releases/latest"
+	// tagsAPI 标签列表接口：/releases/latest 被 GitHub 隐藏时（新仓库常见）用于回退发现版本。
+	tagsAPI = githubAPIBase + "/repos/" + RepoOwner + "/" + RepoName + "/tags?per_page=10"
 	// releasePage GitHub 发布页（没有 html_url 或需要手动下载时的兜底地址）。
 	releasePage = "https://github.com/" + RepoOwner + "/" + RepoName + "/releases/latest"
 	// requestTimeout 检查更新的网络超时；超时只报错，不影响应用主流程。
@@ -177,4 +181,12 @@ func humanBytes(n int64) string {
 		exp++
 	}
 	return fmt.Sprintf("%.1f %cB", float64(n)/float64(div), "KMGTP"[exp])
+}
+
+// ErrReleaseNotFound 表示 GitHub Release 列表不可用（404）：不代表网络错误，可走 tag 回退。
+var ErrReleaseNotFound = errors.New("release not found")
+
+// releaseByTagAPI 返回指定 tag 的 Release 接口地址。
+func releaseByTagAPI(tag string) string {
+	return githubAPIBase + "/repos/" + RepoOwner + "/" + RepoName + "/releases/tags/" + url.PathEscape(tag)
 }

@@ -19,7 +19,7 @@ import {
   type PageName,
 } from './state'
 import { formatVersion } from './types'
-import { renderPorts, updatePortsDynamic } from './ui/ports'
+import { cancelPortsSearchDebounce, renderPorts, updatePortsDynamic } from './ui/ports'
 import { renderSubs } from './ui/subscriptions'
 import { renderSettings, settingsDirty } from './ui/settings'
 import { renderLogs } from './ui/logs'
@@ -44,7 +44,7 @@ function shellHTML(): string {
       <div class="brand"><div class="brand-mark">S</div><div><strong>SOCKS</strong><span>矩阵</span></div>${showMockBadge ? '<b class="mock-badge">MOCK</b>' : ''}</div>
       <nav>${(['ports', 'subs', 'settings', 'logs'] as PageName[]).map(navBtn).join('')}</nav>
       <div class="side-foot">
-        <button type="button" id="appVersion" class="app-version" title="点击检查更新">应用 ${escapeHtml(appVersion ? formatVersion(appVersion) : 'v0.2.2')}</button>
+        <button type="button" id="appVersion" class="app-version" title="点击检查更新">应用 ${escapeHtml(appVersion ? formatVersion(appVersion) : '—')}</button>
         <strong class="kernel-version" title="${escapeHtml(app.kernelVersion || 'mihomo')}">${escapeHtml(app.kernelVersion || 'mihomo')}</strong>
         <small>GPL-3.0 · 只监听 127.0.0.1</small>
       </div>
@@ -126,6 +126,14 @@ function paintTopbar() {
     toastEl.className = `toast ${ui.toast ? ui.toast.kind : 'hidden'}`
     toastEl.textContent = ui.toast ? ui.toast.text : ''
   }
+  // 外壳只构建一次，侧边栏版本/内核信息必须在这里持续刷新（否则会一直停在首次渲染的 dev/旧版本）。
+  const verBtn = root.querySelector<HTMLElement>('#appVersion')
+  if (verBtn) verBtn.textContent = `应用 ${appVersion ? formatVersion(appVersion) : '—'}`
+  const kernelEl = root.querySelector<HTMLElement>('.kernel-version')
+  if (kernelEl) {
+    kernelEl.textContent = app.kernelVersion || 'mihomo'
+    kernelEl.title = app.kernelVersion || 'mihomo'
+  }
 }
 
 let lastPage: PageName | null = null
@@ -190,6 +198,7 @@ function paint() {
 
   const scroll = page.scrollTop
   const changedPage = !samePage
+  if (changedPage) cancelPortsSearchDebounce() // 离开端口页时丢弃未触发的延时渲染
   page.innerHTML = ''
   renderActivePage(page)
   if (!changedPage) page.scrollTop = scroll

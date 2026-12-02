@@ -16,11 +16,13 @@ import (
 )
 
 const (
-	maxPort       = portplan.MaxPortLimit
-	maxLogs       = 800
-	probeTimeout  = 10 * time.Second
-	probeParallel = 8
-	schedulerTick = time.Minute
+	maxPort            = portplan.MaxPortLimit
+	maxLogs            = 800
+	probeTimeout       = 10 * time.Second
+	probeParallel      = 16
+	perPortProbeBudget = 10 * time.Second
+	probeMaxDuration   = 150 * time.Second
+	schedulerTick      = time.Minute
 )
 
 // Core 应用核心。
@@ -170,6 +172,18 @@ func (c *Core) Start(ctx context.Context) error {
 	if c.running {
 		c.mu.Unlock()
 		return nil
+	}
+	// 兼容旧数据库里可能残留的坏节点：启动前再校验一次，避免单个坏节点让整份配置失败。
+	if valid, skipped := configgen.FilterValidNodes(c.nodes); len(skipped) > 0 {
+		for _, msg := range skipped {
+			c.logf("已跳过无效节点：%s", msg)
+		}
+		c.nodes = valid
+		_ = c.st.SaveNodes(valid)
+	}
+	if len(c.nodes) == 0 {
+		c.mu.Unlock()
+		return fmt.Errorf("没有可用节点：订阅里的节点都被内核判为无效")
 	}
 	if err := c.assignPortsLocked(); err != nil {
 		c.lastErr = err.Error()

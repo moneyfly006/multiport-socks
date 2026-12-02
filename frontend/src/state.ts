@@ -81,14 +81,16 @@ export function errText(err: unknown): string {
   return String(err ?? '未知错误')
 }
 
+let toastTimer = 0
+
 export function toast(text: string, kind: ToastKind = 'ok') {
   ui.toast = { text, kind }
   emit()
-  window.setTimeout(() => {
-    if (ui.toast?.text === text) {
-      ui.toast = null
-      emit()
-    }
+  if (toastTimer) window.clearTimeout(toastTimer) // 新 toast 覆盖旧定时器，避免旧 timer 提前关掉新提示
+  toastTimer = window.setTimeout(() => {
+    toastTimer = 0
+    ui.toast = null
+    emit()
   }, 2600)
 }
 

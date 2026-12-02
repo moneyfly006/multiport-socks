@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"net/url"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -24,6 +25,7 @@ func (c *Core) Refresh(ctx context.Context) error {
 	c.mu.RLock()
 	subs := make([]types.Subscription, len(c.subs))
 	copy(subs, c.subs)
+	settings := c.settings // 快照，避免循环里锁外读 c.settings 与 UpdateSettings 竞争
 	c.mu.RUnlock()
 	if len(subs) == 0 {
 		return fmt.Errorf("还没有订阅：请先在「订阅」页粘贴机场订阅地址")
@@ -38,7 +40,7 @@ func (c *Core) Refresh(ctx context.Context) error {
 	for _, sub := range subs {
 		body, userinfo, err := subfetch.Fetch(ctx, sub.URL, sub.UA)
 		if err != nil {
-			safeErr := strings.ReplaceAll(err.Error(), sub.URL, "[订阅地址]")
+			safeErr := sanitizeSubError(err.Error())
 			c.logf("订阅 [%s] 拉取失败: %s", sub.Name, safeErr)
 			sub.LastStatus = "error: " + safeErr
 			updated[sub.ID] = sub
@@ -46,8 +48,9 @@ func (c *Core) Refresh(ctx context.Context) error {
 		}
 		nodes, err := parser.Parse(body)
 		if err != nil {
-			c.logf("订阅 [%s] 解析失败: %v", sub.Name, err)
-			sub.LastStatus = "error: " + err.Error()
+			safeErr := sanitizeSubError(err.Error())
+			c.logf("订阅 [%s] 解析失败: %s", sub.Name, safeErr)
+			sub.LastStatus = "error: " + safeErr
 			updated[sub.ID] = sub
 			continue
 		}
@@ -56,7 +59,7 @@ func (c *Core) Refresh(ctx context.Context) error {
 		sub.LastStatus = "ok"
 		sub.UserInfo = userinfo
 		sub.NodeCount = len(nodes)
-		sub.IntervalHours = c.settings.RefreshHours
+		sub.IntervalHours = settings.RefreshHours
 		updated[sub.ID] = sub
 
 		for i := range nodes {
@@ -85,6 +88,18 @@ func (c *Core) Refresh(ctx context.Context) error {
 		c.logf("所有订阅均拉取/解析失败，沿用上次缓存")
 	}
 
+	// 过滤掉 mihomo 无法生成的坏节点（例如 Snell 无 version、SS 未知 cipher、WireGuard 缺 address），
+	// 否则单个坏节点会让整份配置校验失败，所有端口都起不来。
+	if valid, skipped := configgen.FilterValidNodes(all); len(skipped) > 0 {
+		for _, msg := range skipped {
+			c.logf("已跳过无效节点：%s", msg)
+		}
+		all = valid
+	}
+	if len(all) == 0 && len(updated) > 0 {
+		c.lastErr = "订阅里没有可用的节点（全部被内核判为无效）"
+	}
+
 	// 保存订阅状态（失败也记录，便于 UI 显示）。
 	c.mu.Lock()
 	for i := range c.subs {
@@ -102,7 +117,14 @@ func (c *Core) Refresh(ctx context.Context) error {
 		return fmt.Errorf("所有订阅均拉取失败，请检查网络或订阅地址")
 	}
 
-	c.nodes = mergeNodes(all, c.manual)
+	merged := mergeNodes(all, c.manual)
+	if valid, skipped := configgen.FilterValidNodes(merged); len(skipped) > 0 {
+		for _, msg := range skipped {
+			c.logf("已跳过无效节点：%s", msg)
+		}
+		merged = valid
+	}
+	c.nodes = merged
 	c.lastRefresh = time.Now()
 	c.lastErr = ""
 	_ = c.st.SaveNodes(all) // 只持久化订阅节点；手动导入节点在 manual_nodes 表，不受影响
@@ -217,18 +239,35 @@ func (c *Core) reassignMissingLocked(missing []int) bool {
 		used[p] = true
 	}
 	changed := false
+	nextFree := func(from int) int {
+		for cand := from; cand <= maxPort; cand++ {
+			if cand < portplan.MinPort || used[cand] || missingSet[cand] {
+				continue
+			}
+			if !portplan.PortAvailable(cand) {
+				continue
+			}
+			return cand
+		}
+		return 0
+	}
 	for id, p := range c.ports {
 		if !missingSet[p] {
 			continue
 		}
 		delete(used, p)
-		np, ok := portplan.FindNextFree(used, c.settings.BasePort, maxPort)
-		if !ok || !portplan.PortAvailable(np) {
+		// 关键：从 p+1 开始找，避免 FindNextFree 从 base 扫回来正好又选中 p 自己（空转）。
+		np := nextFree(p + 1)
+		if np == 0 {
+			np = nextFree(c.settings.BasePort)
+		}
+		if np == 0 || np == p {
 			used[p] = true // 放不下就保留原端口，交给上层报错
 			continue
 		}
 		c.logf("端口 %d 未监听，节点 %s 改到 %d", p, id[:min(8, len(id))], np)
 		c.ports[id] = np
+		delete(missingSet, p)
 		used[np] = true
 		changed = true
 	}
@@ -763,4 +802,17 @@ func nodeID(n types.Node) string {
 func subID(url string) string {
 	sum := sha1.Sum([]byte(url))
 	return hex.EncodeToString(sum[:8])
+}
+
+// subSecretRe 匹配 URL userinfo 与常见 token 查询参数；用于把订阅地址里的凭据从日志/DB 中抹掉。
+var (
+	subUserInfoRe = regexp.MustCompile(`://[^/@\s]+@`)
+	subTokenRe    = regexp.MustCompile(`(?i)([?&](?:token|key|auth|passwd|password|secret|access_key|code)=)[^&\s"']*`)
+)
+
+// sanitizeSubError 对订阅相关错误文本做脱敏（Go 的 url 错误会把密码写成 user:***，不能依赖与原始 URL 全等匹配）。
+func sanitizeSubError(msg string) string {
+	msg = subUserInfoRe.ReplaceAllString(msg, "://***@")
+	msg = subTokenRe.ReplaceAllString(msg, "${1}***")
+	return msg
 }

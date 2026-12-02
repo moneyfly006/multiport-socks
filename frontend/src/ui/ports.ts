@@ -5,6 +5,16 @@ import { escapeHtml } from '../escape'
 import { confirmAction } from './confirm'
 import { renderAwaitingParse, renderOnboarding } from './onboarding'
 
+// 搜索防抖 timer 必须提到模块级：切页时要能取消，否则延时回调会把当前页覆盖成端口表。
+let portsSearchTimer = 0
+
+export function cancelPortsSearchDebounce(): void {
+  if (portsSearchTimer) {
+    window.clearTimeout(portsSearchTimer)
+    portsSearchTimer = 0
+  }
+}
+
 function filtered(): PortView[] {
   const q = ui.search.trim().toLowerCase()
   return app.ports.filter((p) => {
@@ -63,6 +73,8 @@ function countryOptions(): Array<{ label: string; code: string }> {
 
 // 节点标注国家与实际出口国家是否一致；兼容后端返回国家名或 ISO 二字码。
 function mismatch(p: PortView): boolean {
+  // 节点本身没有标注国家（未知 / XX 哨兵值）时不参与"虚标"判定。
+  if (!p.countryCode || p.countryCode === 'XX' || p.country === '未知') return false
   const actual = (p.exitCountry || '').trim().toLowerCase()
   if (!actual || !p.exitIp) return false
   const expected = [p.country, p.countryCode, p.flag]
@@ -94,8 +106,10 @@ export function renderPorts(root: HTMLElement) {
     return
   }
 
-  const rows = filtered()
   const options = countryOptions()
+  // 之前选中的国家如果已经不存在于数据里，自动回到「全部国家」，避免列表恒空且无法清除。
+  if (ui.country && !options.some((o) => o.code === ui.country)) ui.country = ''
+  const rows = filtered()
   root.innerHTML = `
     ${!app.running ? `<section class="ready-card">
       <div><span class="eyebrow">解析完成</span><h2>${app.nodeCount} 个节点 / ${app.countryCount} 个国家</h2><p>端口映射已生成并持久化，启动后所有 mixed 端口同时支持 SOCKS5 与 HTTP。</p></div>
@@ -143,12 +157,13 @@ function bindTable(root: HTMLElement, rows: PortView[]) {
     void act('start', () => api.Start(), '端口已启动')
   })
   // 搜索防抖：输入时只记状态，停顿 150ms 后再重建表格，避免每敲一个字都重绘 100+ 行。
-  let searchTimer = 0
   const search = root.querySelector<HTMLInputElement>('#search')
   search?.addEventListener('input', () => {
     ui.search = search.value
-    window.clearTimeout(searchTimer)
-    searchTimer = window.setTimeout(() => {
+    cancelPortsSearchDebounce()
+    portsSearchTimer = window.setTimeout(() => {
+      portsSearchTimer = 0
+      if (ui.page !== 'ports') return // 已经切页：丢弃这次延时渲染，避免覆盖其它页面
       renderPorts(root)
       const next = root.querySelector<HTMLInputElement>('#search')
       if (next) {
@@ -166,10 +181,12 @@ function bindTable(root: HTMLElement, rows: PortView[]) {
     renderPorts(root)
   })
   root.querySelector('#copyAll')?.addEventListener('click', async () => {
-    if (!rows.length) return
+    // 不要用渲染时闭包里的 rows：探测过程中出口 IP 已变化，批量复制会拿到旧数据。
+    const current = filtered()
+    if (!current.length) return
     try {
-      await copyText(bulkText(rows, ui.copyFormat))
-      toast(`已复制 ${rows.length} 条出口（${formatLabel(ui.copyFormat)}，当前筛选）`, 'ok')
+      await copyText(bulkText(current, ui.copyFormat))
+      toast(`已复制 ${current.length} 条出口（${formatLabel(ui.copyFormat)}，当前筛选）`, 'ok')
     } catch (err) {
       toast(String(err), 'err')
     }
@@ -240,7 +257,7 @@ function hintText(p: PortView): string {
 
 // dynKey 描述一行里会随轮询变化的所有字段；key 相同即跳过该行 DOM 更新。
 function dynKey(p: PortView): string {
-  return [p.state, p.exitIp, p.exitCountry, p.latencyMs, p.probeMs || 0, p.err || '', p.countryCode, manualNodeIDs.has(p.nodeId) ? 1 : 0].join('|')
+  return [p.name, p.protocol, p.country, p.flag, p.state, p.exitIp, p.exitCountry, p.latencyMs, p.probeMs || 0, p.err || '', p.countryCode, manualNodeIDs.has(p.nodeId) ? 1 : 0].join('|')
 }
 
 function stateLabelOf(p: PortView): string {
@@ -254,8 +271,8 @@ function rowHTML(p: PortView): string {
   return `<tr class="${bad ? 'mismatch' : ''}" data-port="${p.port}" data-k="${escapeHtml(dynKey(p))}" title="${escapeHtml(hint)}">
     <td class="mono port"><strong>${p.port}</strong></td>
     <td data-f="country"><span class="flag">${escapeHtml(p.flag || '')}</span> ${escapeHtml(p.country || '未知')}${bad ? '<span class="warning-tag">虚标</span>' : ''}</td>
-    <td class="clip" title="${escapeHtml(p.name)}">${escapeHtml(p.name)}${manual ? '<span class="manual-tag">手动</span>' : ''}</td>
-    <td><span class="protocol">${escapeHtml(p.protocol)}</span></td>
+    <td class="clip" data-f="name" title="${escapeHtml(p.name)}">${escapeHtml(p.name)}${manual ? '<span class="manual-tag">手动</span>' : ''}</td>
+    <td data-f="protocol"><span class="protocol">${escapeHtml(p.protocol)}</span></td>
     <td class="mono" data-f="exit">${escapeHtml(p.exitIp || '—')}${p.exitIp && p.exitCountry ? `<span class="exit-cc">${escapeHtml(p.exitCountry)}</span>` : ''}</td>
     <td class="latency ${p.latencyMs > 300 ? 'slow' : ''}" data-f="latency" title="出口链路延迟（TLS 往返）${p.latencyMs || '-'}ms${p.probeMs ? ` · 出口实测全链路 ${p.probeMs}ms` : ''}">${p.latencyMs ? `${p.latencyMs}ms` : '—'}</td>
     <td data-f="status"><span class="status" title="${escapeHtml(hint)}"><i class="state-dot ${p.state}" title="${escapeHtml(hint)}"></i>${stateLabelOf(p)}</span></td>
@@ -316,6 +333,13 @@ function updateRow(tr: HTMLTableRowElement, p: PortView): void {
   if (status) {
     status.innerHTML = `<span class="status" title="${escapeHtml(hint)}"><i class="state-dot ${p.state}" title="${escapeHtml(hint)}"></i>${stateLabelOf(p)}</span>`
   }
+  const nameCell = tr.querySelector<HTMLElement>('[data-f="name"]')
+  if (nameCell) {
+    nameCell.innerHTML = `${escapeHtml(p.name)}${manualNodeIDs.has(p.nodeId) ? '<span class="manual-tag">手动</span>' : ''}`
+    nameCell.title = p.name
+  }
+  const protocolCell = tr.querySelector<HTMLElement>('[data-f="protocol"]')
+  if (protocolCell) protocolCell.innerHTML = `<span class="protocol">${escapeHtml(p.protocol)}</span>`
   const copy = tr.querySelector<HTMLButtonElement>('[data-f="copy"]')
   if (copy) copy.title = lineOf(p, ui.copyFormat)
 }

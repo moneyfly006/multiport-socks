@@ -27,13 +27,23 @@ jobs:
         run: go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.1
       - name: Install NSIS
         run: choco install nsis -y --no-progress
+      - name: Verify version consistency
+        shell: pwsh
+        run: |
+          $ver = "${{ github.ref_name }}" -replace '^v',''
+          if (-not $ver) { throw 'workflow_dispatch 发布必须在 tag 上运行' }
+          $goVer = (Select-String -Path internal/version/version.go -Pattern 'var Version = "([^"]+)"').Matches.Groups[1].Value
+          $pkgVer = (Get-Content wails.json -Raw | ConvertFrom-Json).info.productVersion
+          if ($goVer -ne $ver) { throw "version.go=$goVer 与 tag=$ver 不一致" }
+          if ($pkgVer -ne $ver) { throw "wails.json productVersion=$pkgVer 与 tag=$ver 不一致" }
       - name: Build portable exe + NSIS installer
         shell: pwsh
         timeout-minutes: 20
         run: |
           $env:PATH = "$env:USERPROFILE\go\bin;C:\Program Files (x86)\NSIS;$env:PATH"
-          # 一次构建同时产出 exe 与 NSIS 安装包（避免重复构建导致耗时翻倍/卡住）
-          wails build -platform windows/amd64 -nsis -tags "no_tailscale,no_zerotier,no_easytier" -ldflags "-s -w"
+          $ver = "${{ github.ref_name }}" -replace '^v',''
+          # 一次构建同时产出 exe 与 NSIS 安装包；安装版装到用户目录（Program Files 无写权限会导致自更新失败）
+          wails build -platform windows/amd64 -nsis -installscope user -tags "no_tailscale,no_zerotier,no_easytier" -ldflags "-s -w -X github.com/moneyfly006/multiport-socks/internal/version.Version=$ver"
       - name: Package portable zip
         shell: pwsh
         run: |
@@ -66,10 +76,20 @@ jobs:
           node-version: '20'
       - name: Install Wails
         run: go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.1
+      - name: Verify version consistency
+        run: |
+          set -euo pipefail
+          VER="${GITHUB_REF_NAME#v}"
+          GO_VER=$(sed -n 's/^var Version = "\(.*\)"/\1/p' internal/version/version.go)
+          PKG_VER=$(python3 -c "import json;print(json.load(open('wails.json'))['info']['productVersion'])")
+          echo "tag=$VER go=$GO_VER wails=$PKG_VER"
+          [ "$VER" = "$GO_VER" ] || { echo "version.go 与 tag 不一致"; exit 1; }
+          [ "$VER" = "$PKG_VER" ] || { echo "wails.json 与 tag 不一致"; exit 1; }
       - name: Build app
         run: |
           export PATH="$HOME/go/bin:$PATH"
-          wails build -platform darwin/arm64 -tags "no_tailscale,no_zerotier,no_easytier" -ldflags "-s -w"
+          VER="${GITHUB_REF_NAME#v}"
+          wails build -platform darwin/arm64 -tags "no_tailscale,no_zerotier,no_easytier" -ldflags "-s -w -X github.com/moneyfly006/multiport-socks/internal/version.Version=$VER"
       - name: Package zip + dmg
         timeout-minutes: 10
         run: |

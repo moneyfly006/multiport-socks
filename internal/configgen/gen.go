@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/metacubex/mihomo/hub/executor"
 	"gopkg.in/yaml.v3"
 
 	"github.com/moneyfly006/multiport-socks/internal/types"
@@ -761,4 +762,49 @@ func firstNonEmptyStr(vals ...string) string {
 		}
 	}
 	return ""
+}
+
+// FilterValidNodes 用 mihomo 解析器逐个校验节点配置，剔除内核无法生成的节点。
+// 快路径：整份 proxies 一次解析通过则不做逐节点检查（正常订阅只有一次解析开销）。
+func FilterValidNodes(nodes []types.Node) (valid []types.Node, skipped []string) {
+	if len(nodes) == 0 {
+		return nodes, nil
+	}
+	if _, err := executor.ParseWithBytes(proxiesOnlyConfig(nodes)); err == nil {
+		return nodes, nil
+	}
+	valid = make([]types.Node, 0, len(nodes))
+	for _, n := range nodes {
+		proxies := proxyOf(n, "probe-"+n.ID)
+		if proxies == nil {
+			skipped = append(skipped, fmt.Sprintf("%s（%s）：不支持的协议，已跳过", n.Name, n.Protocol))
+			continue
+		}
+		if _, err := executor.ParseWithBytes(proxiesOnlyConfig([]types.Node{n})); err != nil {
+			skipped = append(skipped, fmt.Sprintf("%s（%s）：%v", n.Name, n.Protocol, err))
+			continue
+		}
+		valid = append(valid, n)
+	}
+	return valid, skipped
+}
+
+// proxiesOnlyConfig 生成只含 proxies 的最小配置，用于校验节点能否被 mihomo 接受。
+func proxiesOnlyConfig(nodes []types.Node) []byte {
+	cfg := struct {
+		Proxies []map[string]any `yaml:"proxies"`
+		Rules   []string         `yaml:"rules"`
+	}{Rules: []string{"MATCH,DIRECT"}}
+	for i, n := range nodes {
+		name := fmt.Sprintf("probe-%d", i)
+		p := proxyOf(n, name)
+		if p == nil {
+			// 用一个明显非法的 proxy 占位，让整份校验失败，从而走逐节点检查路径。
+			cfg.Proxies = append(cfg.Proxies, map[string]any{"name": name, "type": "invalid-probe"})
+			continue
+		}
+		cfg.Proxies = append(cfg.Proxies, p)
+	}
+	out, _ := yaml.Marshal(cfg)
+	return out
 }

@@ -14,6 +14,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	goruntime "runtime"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -74,7 +75,76 @@ type releaseResponse struct {
 // CheckLatest 请求 GitHub Releases API，返回最新版本信息。
 // 网络超时 15s；失败返回可读中文错误，不影响应用主流程。
 func CheckLatest(ctx context.Context) (CheckResult, error) {
-	return checkLatestAt(ctx, releasesAPI)
+	return checkLatestFallback(ctx, releasesAPI, tagsAPI, releaseByTagAPI)
+}
+
+// checkLatestFallback 先请求 /releases/latest；若 GitHub 把 Release 列表隐藏（404），
+// 回退到 /tags 找到最近的版本 tag，再逐个用 /releases/tags/{tag} 取资产。
+// 这样即使 Releases 页面不显示（新仓库常见），应用内自动更新仍然可用。
+func checkLatestFallback(ctx context.Context, latestEndpoint, tagsEndpoint string, byTag func(string) string) (CheckResult, error) {
+	res, err := checkLatestAt(ctx, latestEndpoint)
+	if err == nil {
+		return res, nil
+	}
+	if !errors.Is(err, ErrReleaseNotFound) {
+		return CheckResult{}, err
+	}
+	tags, terr := fetchTagNames(ctx, tagsEndpoint)
+	if terr != nil {
+		return CheckResult{}, fmt.Errorf("%v；回退获取版本标签也失败：%w", err, terr)
+	}
+	var lastErr error = err
+	for _, tag := range tags {
+		if !looksLikeVersionTag(tag) {
+			continue
+		}
+		r, e := checkLatestAt(ctx, byTag(tag))
+		if e == nil {
+			return r, nil
+		}
+		lastErr = e
+	}
+	if lastErr == nil {
+		lastErr = fmt.Errorf("没有可用的版本标签")
+	}
+	return CheckResult{}, fmt.Errorf("%v；回退版本标签也未取到 Release：%w", err, lastErr)
+}
+
+// fetchTagNames 拉取仓库最近的标签名（用于 Release 列表不可用时的回退）。
+func fetchTagNames(ctx context.Context, endpoint string) ([]string, error) {
+	reqCtx, cancel := context.WithTimeout(ctx, requestTimeout)
+	defer cancel()
+	req, err := http.NewRequestWithContext(reqCtx, http.MethodGet, endpoint, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Accept", "application/vnd.github+json")
+	req.Header.Set("User-Agent", "MultiPortSOCKS/"+Current())
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("标签接口返回 HTTP %d", resp.StatusCode)
+	}
+	var list []struct {
+		Name string `json:"name"`
+	}
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&list); err != nil {
+		return nil, err
+	}
+	out := make([]string, 0, len(list))
+	for _, item := range list {
+		out = append(out, item.Name)
+	}
+	return out, nil
+}
+
+func looksLikeVersionTag(tag string) bool {
+	trimmed := strings.TrimPrefix(strings.TrimSpace(tag), "v")
+	_, err := parseSemver(trimmed)
+	return err == nil
 }
 
 // checkLatestAt 与 CheckLatest 相同，但允许注入接口地址（单测用 httptest）。
@@ -104,7 +174,7 @@ func checkLatestAt(ctx context.Context, endpoint string) (CheckResult, error) {
 	if resp.StatusCode != http.StatusOK {
 		switch resp.StatusCode {
 		case http.StatusNotFound:
-			return CheckResult{}, fmt.Errorf("未找到 GitHub Release（HTTP 404）：%s/%s 还没有发布版本，或接口地址不可用", RepoOwner, RepoName)
+			return CheckResult{}, fmt.Errorf("%w：%s/%s 的 Release 列表暂不可用（HTTP 404），将回退到版本标签", ErrReleaseNotFound, RepoOwner, RepoName)
 		case http.StatusForbidden, http.StatusTooManyRequests:
 			return CheckResult{}, fmt.Errorf("GitHub API 请求受限（HTTP %d），请稍后再试", resp.StatusCode)
 		default:
@@ -628,8 +698,10 @@ func (m *Manager) installDarwin(ctx context.Context, dir, file string) error {
 		return fmt.Errorf("自动替换 .app 失败：%w。新版本已解压到：%s（安装包 %s），请手动替换当前应用", err, newApp, file)
 	}
 
-	// 先让当前进程退出，2 秒后再启动新实例，避免数据库被两个进程同时打开。
-	startDetached("/bin/sh", "-c", fmt.Sprintf("sleep 2; /usr/bin/open -n %q", currentApp))
+	// 等旧进程真正退出后再启动新实例：固定 sleep 2 会撞上单实例锁，导致新进程直接退出、应用消失。
+	startDetached("/bin/sh", "-c", fmt.Sprintf(
+		`for i in $(seq 1 120); do if ! kill -0 %d 2>/dev/null; then break; fi; sleep 0.5; done; sleep 0.5; /usr/bin/open -n %q`,
+		os.Getpid(), currentApp))
 
 	m.updateStatus(func(s *Status) {
 		s.State = StateDone
@@ -781,25 +853,31 @@ func findAppBundle(root string) (string, error) {
 	return found, nil
 }
 
-// replaceApp 用解压出的新 .app 覆盖当前 .app（优先 rsync，回退 ditto）。
+// replaceApp 用解压出的新 .app 原子替换当前 .app：
+// 先 copy 到同级临时目录 → 备份旧 bundle → rename 替换 → 失败回滚。
+// 不能直接 rsync --delete 覆盖运行中的 .app（中途失败会把旧应用删坏且无法恢复）。
 func replaceApp(src, dst string) error {
-	if _, err := exec.LookPath("rsync"); err == nil {
-		cmd := exec.Command("rsync", "-a", "--delete", src+"/", dst+"/")
-		if out, err := cmd.CombinedOutput(); err == nil {
-			return nil
-		} else {
-			return fmt.Errorf("rsync 覆盖失败：%v（%s）", err, strings.TrimSpace(string(out)))
-		}
+	if _, err := exec.LookPath("ditto"); err != nil {
+		return fmt.Errorf("系统缺少 ditto 命令")
 	}
-	if _, err := exec.LookPath("ditto"); err == nil {
-		cmd := exec.Command("ditto", src, dst)
-		if out, err := cmd.CombinedOutput(); err == nil {
-			return nil
-		} else {
-			return fmt.Errorf("ditto 覆盖失败：%v（%s）", err, strings.TrimSpace(string(out)))
-		}
+	stamp := strconv.FormatInt(time.Now().UnixNano(), 10)
+	staging := dst + ".new-" + stamp
+	backup := dst + ".old-" + stamp
+	if out, err := exec.Command("ditto", src, staging).CombinedOutput(); err != nil {
+		_ = os.RemoveAll(staging)
+		return fmt.Errorf("复制新版本失败：%v（%s）", err, strings.TrimSpace(string(out)))
 	}
-	return fmt.Errorf("系统缺少 rsync/ditto 命令")
+	if err := os.Rename(dst, backup); err != nil {
+		_ = os.RemoveAll(staging)
+		return fmt.Errorf("备份旧版本失败：%w", err)
+	}
+	if err := os.Rename(staging, dst); err != nil {
+		_ = os.Rename(backup, dst) // 回滚
+		_ = os.RemoveAll(staging)
+		return fmt.Errorf("替换应用失败（已回滚）：%w", err)
+	}
+	_ = os.RemoveAll(backup)
+	return nil
 }
 
 // appBundlePath 从可执行文件路径向上找到 .app 根目录；非 .app 运行返回空串。

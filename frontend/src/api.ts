@@ -227,7 +227,7 @@ function makeMock(): GoApp {
   const delay = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms))
 
   // mock 自动更新：检查固定返回 0.2.1，下载用定时器模拟进度。
-  const mockAppVersion = '0.3.1'
+  const mockAppVersion = '0.3.2'
   const mockUpdate = emptyUpdateStatus()
   const mockRelease: UpdateCheckResult = {
     current: mockAppVersion,

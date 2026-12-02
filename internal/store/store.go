@@ -224,6 +224,28 @@ ON CONFLICT(node_id) DO UPDATE SET port=excluded.port`, id, port); err != nil {
 			return err
 		}
 	}
+	// 删除已经不在映射里的旧行，避免端口被永久预留、node_ports 表无限增长。
+	rows, err := tx.Query(`SELECT node_id FROM node_ports`)
+	if err != nil {
+		return err
+	}
+	var stale []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			_ = rows.Close()
+			return err
+		}
+		if _, ok := m[id]; !ok {
+			stale = append(stale, id)
+		}
+	}
+	_ = rows.Close()
+	for _, id := range stale {
+		if _, err := tx.Exec(`DELETE FROM node_ports WHERE node_id=?`, id); err != nil {
+			return err
+		}
+	}
 	return tx.Commit()
 }
 

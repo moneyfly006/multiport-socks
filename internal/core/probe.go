@@ -84,7 +84,15 @@ func (c *Core) runProbe(ctx context.Context, ports map[string]int, gen int64) {
 			}
 		}(j)
 	}
-	wg.Wait()
+	// 有界等待：即使个别端口被异常服务卡住（SOCKS5 已加 deadline，这里是兜底），
+	// 也不能让 probing 永远为 true，否则之后所有手动/定时实测都会被拒绝。
+	done := make(chan struct{})
+	go func() { wg.Wait(); close(done) }()
+	select {
+	case <-done:
+	case <-time.After(probeMaxDuration):
+		c.logf("出口实测超时（%s），提前结束本轮", probeMaxDuration)
+	}
 
 	c.mu.Lock()
 	total := len(ports)
@@ -115,6 +123,9 @@ func pruneProbes(probes map[int]types.Probe, ports map[string]int) map[int]types
 // probePort 通过本地 mixed 端口（socks5）请求出口信息，返回真实出口 IP/国家/延迟。
 // 主源 ipinfo.io，失败回退 Cloudflare trace（双源降低单点误判）。
 func probePort(ctx context.Context, port int) types.Probe {
+	// 单端口总预算：防止坏节点/异常服务把一整轮实测拖到几分钟。
+	ctx, cancel := context.WithTimeout(ctx, perPortProbeBudget)
+	defer cancel()
 	res := types.Probe{Port: port, At: time.Now().Unix()}
 	// 先测纯 TCP 握手延迟（经该节点连一个固定目标），这才是可横向比较的“延迟”；
 	// 出口 IP/国家仍需完整 HTTPS 实测，其耗时单独记录为 ProbeMs。

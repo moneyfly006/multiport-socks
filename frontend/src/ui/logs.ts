@@ -3,6 +3,9 @@ import { escapeHtml } from '../escape'
 
 export function renderLogs(root: HTMLElement) {
   const showLines = ui.showLineNumbers
+  // 用户正在向上翻历史日志时不要强行拽回底部。
+  const prevBox = root.querySelector<HTMLElement>('.logbox')
+  const atBottom = !prevBox || prevBox.scrollHeight - prevBox.scrollTop - prevBox.clientHeight < 24
   root.innerHTML = `
     <section class="page-heading"><div><span class="eyebrow">Application events</span><h1>运行日志</h1><p>只保留当前会话的关键事件和 mihomo 警告，不记录浏览内容。最新内容在底部。</p></div><button id="reload">刷新日志</button></section>
     <div class="log-meta">
@@ -27,5 +30,5 @@ export function renderLogs(root: HTMLElement) {
     renderLogs(root)
   })
   const box = root.querySelector<HTMLElement>('.logbox')
-  if (box) box.scrollTop = box.scrollHeight
+  if (box && atBottom) box.scrollTop = box.scrollHeight
 }

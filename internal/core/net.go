@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"time"
 )
 
 // socks5Dial 通过本地 socks5 端口建立到 target 的 TCP 连接。
@@ -15,6 +16,13 @@ func socks5Dial(ctx context.Context, proxyAddr, target string) (net.Conn, error)
 	conn, err := d.DialContext(ctx, "tcp", proxyAddr)
 	if err != nil {
 		return nil, err
+	}
+	// 必须给 SOCKS5 握手设置 deadline：端口被"只 accept 不回应"的进程占用时，
+	// 没有 deadline 会永久卡住 ReadFull，导致 probing 永远不复位。
+	if dl, ok := ctx.Deadline(); ok {
+		_ = conn.SetDeadline(dl)
+	} else {
+		_ = conn.SetDeadline(time.Now().Add(5 * time.Second))
 	}
 	ok := false
 	defer func() {

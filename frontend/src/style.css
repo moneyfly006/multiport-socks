@@ -148,7 +148,7 @@ tbody tr:hover td { background: #141e26; }
 
 .spinner { display: inline-block; width: 11px; height: 11px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; vertical-align: -2px; animation: spin .7s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
-.toast { position: fixed; z-index: 20; left: 50%; bottom: 22px; transform: translateX(-50%); max-width: 520px; color: var(--text); background: #172029; border: 1px solid var(--line2); border-radius: 8px; padding: 10px 15px; box-shadow: 0 12px 35px rgba(0,0,0,.38); }.toast.ok { border-color: #2d6753; }.toast.err { color: #ffc0be; border-color: #6c363d; }.toast.hidden { display: none; }
+.toast { position: fixed; z-index: 70; left: 50%; bottom: 22px; transform: translateX(-50%); max-width: 520px; color: var(--text); background: #172029; border: 1px solid var(--line2); border-radius: 8px; padding: 10px 15px; box-shadow: 0 12px 35px rgba(0,0,0,.38); }.toast.ok { border-color: #2d6753; }.toast.err { color: #ffc0be; border-color: #6c363d; }.toast.hidden { display: none; }
 
 @media (max-width: 920px) { #app { grid-template-columns: 150px minmax(0,1fr); }.sidebar { padding-left: 6px; padding-right: 6px; }.brand { padding-left: 5px; }.form-grid { grid-template-columns: 1fr 1fr; }.form-grid .wide { grid-column: 1 / -1; }.ports-toolbar select { max-width: 165px; }.probe-time { display: none; } }
 
