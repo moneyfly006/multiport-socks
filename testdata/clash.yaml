@@ -1,0 +1,109 @@
+# Clash 订阅 fixture：覆盖 vless(ws+reality)/vless(tcp)/vmess(ws+tls)/ss/trojan(grpc)/hysteria2/wireguard
+# 以及一个内联 proxy-providers provider。
+mixed-port: 7890
+allow-lan: false
+mode: rule
+
+proxies:
+  - name: "HK-VLESS-WS-REALITY"
+    type: vless
+    server: 1.2.3.4
+    port: 443
+    uuid: 11111111-1111-4111-8111-111111111111
+    network: ws
+    tls: true
+    servername: www.cloudflare.com
+    client-fingerprint: chrome
+    reality-opts:
+      public-key: jNXHt1yRo0vDuchQlIP6Z0ZvjT3KtzVI-T4E7RoLJS0
+      short-id: "0123abcd"
+    ws-opts:
+      path: /ray?ed=2048
+      headers:
+        Host: cdn.example.com
+
+  - name: "HK-VLESS-TCP-PLAIN"
+    type: vless
+    server: 1.2.3.5
+    port: 1234
+    uuid: 11111111-1111-4111-8111-222222222222
+    network: tcp
+
+  - name: "US-VMess-WS-TLS"
+    type: vmess
+    server: 5.6.7.8
+    port: 8443
+    uuid: 22222222-2222-4222-8222-222222222222
+    alterId: 0
+    cipher: auto
+    network: ws
+    tls: true
+    sni: us.example.com
+    ws-opts:
+      path: /vm
+      headers:
+        Host: us.example.com
+
+  - name: "SG-SS"
+    type: ss
+    server: 9.9.9.9
+    port: 8388
+    cipher: aes-256-gcm
+    password: ss-pass-123
+    udp: true
+
+  - name: "JP-Trojan-gRPC"
+    type: trojan
+    server: 3.3.3.3
+    port: 443
+    password: trojan-pass-456
+    sni: jp.example.com
+    skip-cert-verify: true
+    network: grpc
+    grpc-opts:
+      grpc-service-name: trojan-grpc
+
+  - name: "DE-Hysteria2"
+    type: hysteria2
+    server: 4.4.4.4
+    port: 8443
+    password: hy2-pass-789
+    sni: de.example.com
+    obfs: salamander
+    obfs-password: obfs-pass
+    up: "50 Mbps"
+    down: "200 Mbps"
+
+  - name: "FR-WireGuard"
+    type: wireguard
+    server: 7.7.7.7
+    port: 51820
+    private-key: qJ7vV0kQ2mZ8nX4cR1tY6uI9oP3aS5dF7gH0jK2lM4=
+    public-key: aB3cD5eF7gH9iJ0kL2mN4oP6qR8sT0uV2wX4yZ6aB8=
+    pre-shared-key: psk0123456789abcdef0123456789abcdef=
+    ip: 10.88.0.2
+    mtu: 1420
+    reserved: [0, 0, 0]
+
+proxy-providers:
+  inline-provider:
+    type: inline
+    proxies:
+      - name: "Provider-VLESS-TCP"
+        type: vless
+        server: 2.2.2.2
+        port: 443
+        uuid: 55555555-5555-4555-8555-555555555555
+        network: tcp
+        tls: true
+        servername: p.example.com
+
+proxy-groups:
+  - name: auto
+    type: url-test
+    proxies:
+      - HK-VLESS-WS-REALITY
+      - SG-SS
+
+rules:
+  - MATCH,auto

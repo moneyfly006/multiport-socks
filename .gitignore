@@ -1,0 +1,36 @@
+# Go
+/bin/
+/build/bin/
+*.test
+*.out
+
+# Wails 构建资源：图标/manifest 必须入库（CI 干净 checkout 也要有品牌图标），
+# 其余构建产物（bin/、windows 生成中间物）不入库。
+/build/*
+!/build/appicon.png
+!/build/darwin/
+/build/darwin/*
+!/build/darwin/Info.plist
+!/build/windows/
+!/build/windows/*.ico
+!/build/windows/*.manifest
+!/build/windows/*.json
+
+# frontend
+node_modules/
+frontend/dist/
+frontend/node_modules/
+frontend/package.json.md5
+.wails/
+
+# 本地产物（安装包/dmg/zip 通过 GitHub Release 分发，不入库）
+/dist/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# local
+*.local.*
+.env
+data/

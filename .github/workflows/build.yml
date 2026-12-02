@@ -1,0 +1,102 @@
+name: build
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26'
+          cache: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install Wails
+        run: go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.1
+      - name: Install NSIS
+        run: choco install nsis -y --no-progress
+      - name: Build portable exe + NSIS installer
+        shell: pwsh
+        run: |
+          $env:PATH = "$env:USERPROFILE\go\bin;C:\Program Files (x86)\NSIS;$env:PATH"
+          wails build -platform windows/amd64 -tags "no_tailscale,no_zerotier,no_easytier" -ldflags "-s -w"
+          wails build -platform windows/amd64 -nsis -tags "no_tailscale,no_zerotier,no_easytier" -ldflags "-s -w"
+      - name: Package portable zip
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path out | Out-Null
+          Copy-Item build/bin/multiport-socks.exe out/multiport-socks-windows-amd64.exe
+          Compress-Archive -Path out/multiport-socks-windows-amd64.exe -DestinationPath out/multiport-socks-windows-amd64.zip -Force
+          $installer = Get-ChildItem build/bin/*installer*.exe | Select-Object -First 1
+          if (-not $installer) { throw 'NSIS installer not found' }
+          Copy-Item $installer.FullName out/multiport-socks-windows-amd64-setup.exe
+          Get-ChildItem out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-assets
+          path: |
+            out/multiport-socks-windows-amd64.exe
+            out/multiport-socks-windows-amd64.zip
+            out/multiport-socks-windows-amd64-setup.exe
+          if-no-files-found: error
+
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26'
+          cache: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install Wails
+        run: go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.1
+      - name: Build app
+        run: |
+          export PATH="$HOME/go/bin:$PATH"
+          wails build -platform darwin/arm64 -tags "no_tailscale,no_zerotier,no_easytier" -ldflags "-s -w"
+      - name: Package zip + dmg
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          /usr/bin/ditto -c -k --sequesterRsrc --keepParent build/bin/multiport-socks.app out/multiport-socks-macos-arm64.zip
+          STAGE=$(mktemp -d)
+          cp -R build/bin/multiport-socks.app "$STAGE/"
+          ln -s /Applications "$STAGE/Applications"
+          hdiutil create -volname "MultiPort SOCKS" -srcfolder "$STAGE" -ov -format UDZO out/multiport-socks-macos-arm64.dmg
+          rm -rf "$STAGE"
+          ls -lh out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-assets
+          path: |
+            out/multiport-socks-macos-arm64.zip
+            out/multiport-socks-macos-arm64.dmg
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [windows, macos]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: assets
+          merge-multiple: true
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: assets/*
+          generate_release_notes: true
+          draft: false
+          prerelease: false
