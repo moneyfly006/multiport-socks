@@ -42,6 +42,9 @@
 
 ### macOS
 
+> 首次打开：应用未做 Apple 公证，从网络下载后双击会被 Gatekeeper 拦截。请右键（Control+点击）应用 →「打开」；或执行一次
+> `xattr -dr com.apple.quarantine "/Applications/MultiPort SOCKS.app"`，之后可正常双击。
+
 1. 构建或获取 `multiport-socks.app`：`./scripts/build-mac.sh`（默认 darwin/arm64，产物在 `build/bin/`；Intel Mac 用 `wails build -platform darwin/amd64`），双击运行。
 2. 首屏粘贴订阅地址，点「添加并解析」；或切到「节点链接/批量导入」直接粘贴多行分享链接。
 3. 保持起始端口默认 `20000`，点「生成端口并启动」。
