@@ -2,6 +2,11 @@ name: build
 
 on:
   workflow_dispatch:
+    inputs:
+      publish:
+        description: '构建完成后同时发布 Release（需已存在 tag）'
+        type: boolean
+        default: false
   push:
     tags: ['v*']
 
@@ -83,7 +88,9 @@ jobs:
           if-no-files-found: error
 
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
+    # 发布由 release 流程手工执行（gh release create）；
+    # 这里保留可选手动触发，避免与手工发布重复创建同名 Release。
+    if: github.event_name == 'workflow_dispatch' && inputs.publish == true
     needs: [windows, macos]
     runs-on: ubuntu-latest
     permissions:
