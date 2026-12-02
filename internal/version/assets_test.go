@@ -129,3 +129,34 @@ func TestPickAsset(t *testing.T) {
 		})
 	}
 }
+
+// TestPickAssetSkipsInstaller 自动更新必须选便携包：安装器（NSIS）无法原地替换。
+func TestPickAssetSkipsInstaller(t *testing.T) {
+	assets := []Asset{
+		{Name: "multiport-socks-windows-amd64-setup.exe"},
+		{Name: "multiport-socks-windows-amd64-installer.exe"},
+		{Name: "multiport-socks-windows-amd64.zip"},
+	}
+	got, err := pickAsset("windows", "amd64", assets)
+	if err != nil {
+		t.Fatalf("pickAsset: %v", err)
+	}
+	if got.Name != "multiport-socks-windows-amd64.zip" {
+		t.Fatalf("选中 %q，期望便携 zip（安装器不可用于自更新）", got.Name)
+	}
+}
+
+// TestPickAssetMacPrefersZip 自动更新只认含 .app 的 zip，dmg 需用户手动安装。
+func TestPickAssetMacPrefersZip(t *testing.T) {
+	assets := []Asset{
+		{Name: "multiport-socks-macos-arm64.dmg"},
+		{Name: "multiport-socks-macos-arm64.zip"},
+	}
+	got, err := pickAsset("darwin", "arm64", assets)
+	if err != nil {
+		t.Fatalf("pickAsset: %v", err)
+	}
+	if got.Name != "multiport-socks-macos-arm64.zip" {
+		t.Fatalf("选中 %q，期望 zip", got.Name)
+	}
+}
