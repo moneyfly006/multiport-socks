@@ -20,7 +20,7 @@ Windows / macOS 桌面应用 · 内嵌 mihomo 内核 · 不需要 v2rayN / Clash
 | 出口端口 | 订阅管理 |
 | --- | --- |
 | ![出口端口](docs/screenshot-ports.png) | ![订阅管理](docs/screenshot-subscriptions.png) |
-| 110 个节点 = 110 个固定本地端口，可搜索、按国家筛选、一键复制 | 订阅与手动节点统一管理，可刷新、编辑、查看流量与到期 |
+| 订阅里有多少节点，就有多少个固定本地端口，可搜索、按国家筛选、一键复制 | 订阅与手动节点统一管理，可刷新、编辑、查看流量与到期 |
 
 | 应用设置 | 运行日志 |
 | --- | --- |
@@ -137,6 +137,24 @@ MultiPort SOCKS 就是把这四件事一次性解决：**固定端口、固定�
 > 请确保账号运营行为符合对应平台的条款与所在地法律。
 
 ---
+
+## 下载哪个文件？（Windows 绿色版 / 安装版 / macOS）
+
+| 文件 | 是什么 | 需要安装吗 |
+| --- | --- | --- |
+| `multiport-socks-windows-amd64.exe` | Windows **绿色版单文件** | **不需要**：双击即用，不写注册表、不需要管理员权限 |
+| `multiport-socks-windows-amd64.zip` | 绿色版压缩包 | 不需要，解压后双击 exe |
+| `multiport-socks-windows-amd64-setup.exe` | NSIS 安装包（开始菜单 + 卸载项） | 需要安装 |
+| `multiport-socks-macos-arm64.dmg` / `.zip` | macOS 应用包 | 拖进「应用程序」即可（等价安装） |
+
+**为什么 Windows 只有一个 exe 就能跑？** 内嵌的 mihomo 内核是 Go 代码，直接编进同一个可执行文件，没有外部依赖、没有后台服务、不需要装运行时。订阅、端口映射、设置存在用户数据目录（`%AppData%\MultiPortSOCKS` / `~/Library/Application Support/MultiPortSOCKS`），**删掉 exe 就是卸载**。安装包只是可选的分发形式，方便生成开始菜单快捷方式。
+
+**amd64 还是 x86？** `amd64` 就是 **x86-64（64 位 x86）**，Windows 10/11 几乎全是 64 位系统，所以默认发 amd64；传统 `x86` 指 32 位老系统，需要的话可以另外出 386 构建。
+
+**Release 附件直接下载**（如果 Releases 页面偶发不显示附件，可用下面的直链，以 v0.3.1 为例）：
+
+- macOS ARM64：[zip](https://github.com/moneyfly006/multiport-socks/releases/download/v0.3.1/multiport-socks-macos-arm64.zip) · [dmg](https://github.com/moneyfly006/multiport-socks/releases/download/v0.3.1/multiport-socks-macos-arm64.dmg)
+- Windows 64 位：[exe](https://github.com/moneyfly006/multiport-socks/releases/download/v0.3.1/multiport-socks-windows-amd64.exe) · [zip](https://github.com/moneyfly006/multiport-socks/releases/download/v0.3.1/multiport-socks-windows-amd64.zip) · [setup](https://github.com/moneyfly006/multiport-socks/releases/download/v0.3.1/multiport-socks-windows-amd64-setup.exe)
 
 ## 30 秒上手
 
