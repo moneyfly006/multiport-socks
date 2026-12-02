@@ -218,3 +218,7 @@ textarea.batch-links { min-height: 148px; resize: vertical; font-family: ui-mono
 .confirm-modal footer { display: flex; justify-content: flex-end; gap: 9px; margin-top: 18px; }
 .danger-solid { background: #c0453f; border-color: #d9564f; color: #fff; font-weight: 700; }
 .danger-solid:hover:not(:disabled) { background: #d9564f; border-color: #e66760; }
+
+/* 订阅编辑表单：两列布局，URL 独占一行 */
+.sub-edit-form .form-grid { grid-template-columns: 1fr 1fr; }
+.sub-edit-form .form-grid .wide { grid-column: 1 / -1; }

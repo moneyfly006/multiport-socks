@@ -35,12 +35,12 @@ export function renderSettings(root: HTMLElement) {
       </section>
       <section class="card setting-section" id="about">
         <header><div><h2>关于</h2><p>版本信息、自动更新与本地数据管理。</p></div></header>
-        <div class="setting-row"><div><strong>应用版本</strong><small>当前安装的 MultiPort SOCKS 版本；可以立即检查更新。</small></div><div class="about-actions"><span class="mono">${escapeHtml(appVersion ? formatVersion(appVersion) : 'v0.2.2')}</span><button type="button" id="aboutCheck">检查更新</button></div></div>
+        <div class="setting-row"><div><strong>应用版本</strong><small>当前安装的 SOCKS矩阵 版本；可以立即检查更新。</small></div><div class="about-actions"><span class="mono">${escapeHtml(appVersion ? formatVersion(appVersion) : 'v0.3.0')}</span><button type="button" id="aboutCheck">检查更新</button></div></div>
         <div class="setting-row"><div><strong>内核版本</strong><small>内嵌 mihomo 内核，随应用一起发布，无需单独安装。</small></div><div class="about-actions"><span class="mono about-kernel">${escapeHtml(app.kernelVersion || 'mihomo')}</span></div></div>
         <div class="setting-row"><div><strong>数据目录</strong><small>订阅、节点、端口映射、设置与内核缓存都保存在这里。</small></div><button type="button" id="aboutDir">打开数据目录</button></div>
         <div class="setting-row"><div><strong>清除本地数据 / 缓存</strong><small>删除订阅、节点、端口映射、设置、内核缓存与更新临时文件。操作不可撤销，需要二次确认。</small></div><button type="button" id="aboutClean" class="danger">清除本地数据</button></div>
         <div class="setting-row"><div><strong>退出应用</strong><small>立即停止内核、释放全部端口并退出进程。也可以使用 Cmd+Q 或程序坞右键「退出」。</small></div><button type="button" id="aboutQuit" class="danger">退出应用</button></div>
-        <div class="setting-row about-uninstall"><div><strong>卸载应用</strong><small>macOS：把 MultiPort SOCKS.app 拖到废纸篓，再点上方「清除本地数据」删除订阅、节点、端口映射与缓存。<br />Windows：删除 multiport-socks.exe（免安装程序），再点「清除本地数据」。</small></div></div>
+        <div class="setting-row about-uninstall"><div><strong>卸载应用</strong><small>macOS：把 SOCKS矩阵.app 拖到废纸篓，再点上方「清除本地数据」删除订阅、节点、端口映射与缓存。<br />Windows：删除 multiport-socks.exe（免安装程序），再点「清除本地数据」。</small></div></div>
       </section>
       <div class="settings-actions"><button class="primary large" type="submit" ${ui.busy ? 'disabled' : ''}>${ui.busy === 'save' ? '<span class="spinner"></span> 保存中' : '保存设置'}</button><button type="button" id="openDir">打开数据目录</button><span>更改起始端口后建议重启内核（停止 → 启动）确认新端口。</span></div>
     </form>`

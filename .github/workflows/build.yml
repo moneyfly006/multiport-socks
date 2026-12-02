@@ -75,11 +75,12 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p out
-          /usr/bin/ditto -c -k --sequesterRsrc --keepParent build/bin/MultiPort SOCKS.app out/multiport-socks-macos-arm64.zip
+          APP=$(ls -d build/bin/*.app | head -1)
+          /usr/bin/ditto -c -k --sequesterRsrc --keepParent "$APP" out/multiport-socks-macos-arm64.zip
           STAGE=$(mktemp -d)
-          cp -R build/bin/MultiPort SOCKS.app "$STAGE/"
+          cp -R "$APP" "$STAGE/"
           ln -s /Applications "$STAGE/Applications"
-          hdiutil create -volname "MultiPort SOCKS" -srcfolder "$STAGE" -ov -format UDZO out/multiport-socks-macos-arm64.dmg
+          hdiutil create -volname "SOCKS矩阵" -srcfolder "$STAGE" -ov -format UDZO out/multiport-socks-macos-arm64.dmg
           rm -rf "$STAGE"
           ls -lh out
       - uses: actions/upload-artifact@v4

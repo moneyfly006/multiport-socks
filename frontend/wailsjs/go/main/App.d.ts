@@ -48,3 +48,5 @@ export function UninstallData():Promise<Array<string>>;
 export function UpdateSettings(arg1:types.Settings):Promise<void>;
 
 export function UpdateStatus():Promise<version.Status>;
+
+export function UpdateSubscription(arg1:types.Subscription):Promise<void>;

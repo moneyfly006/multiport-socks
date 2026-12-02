@@ -27,9 +27,9 @@ func (t *windowsTray) Start(a *App) {
 	t.once.Do(func() {
 		go systray.Run(func() {
 			systray.SetIcon(windowsTrayIcon)
-			systray.SetTitle("MultiPort SOCKS")
-			systray.SetTooltip("MultiPort SOCKS - 每个节点一个固定端口")
-			show := systray.AddMenuItem("显示 MultiPort SOCKS", "打开主窗口")
+			systray.SetTitle("SOCKS矩阵")
+			systray.SetTooltip("SOCKS矩阵 - 每个节点一个固定端口")
+			show := systray.AddMenuItem("显示 SOCKS矩阵", "打开主窗口")
 			systray.AddSeparator()
 			t.toggle = systray.AddMenuItem("启动代理", "启动或停止全部本地端口")
 			systray.AddSeparator()

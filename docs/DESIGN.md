@@ -127,11 +127,11 @@ type Kernel struct {
 
 ## 4. 订阅层
 
-**格式（自动嗅探）**：① base64 整包（你的测试订阅即此）；② 明文分享链接（vless/vmess/ss/ssr/trojan/hysteria2/tuic/anytls/socks/http/wireguard）；③ Clash YAML（含 `proxy-providers` 展开）；④ sing-box JSON；⑤ 混合。
+**格式（自动嗅探）**：① base64 整包（多数 v2rayN 订阅采用）；② 明文分享链接（vless/vmess/ss/ssr/trojan/hysteria2/tuic/anytls/socks/http/wireguard）；③ Clash YAML（含 `proxy-providers` 展开）；④ sing-box JSON；⑤ 混合。
 
 **拉取**：UA 默认 `v2rayN/6.42`（可配）；15s 超时 + 2 次指数退避；解析 `subscription-userinfo`（流量/到期）；失败保留快照；默认 6h 刷新（可 1/6/12/24h/手动）；多订阅合并 + `[订阅名]` 前缀 + `协议+服务器+端口+凭据` 指纹去重。
 
-**测试订阅实测**：110 节点全 vless、`tcp + security=none`、端口 1234；17 国（香港 66 / 美国 12 / 日本 5 / 新加坡 4 / 台湾 4 / 德国 3 / 泰国·印尼·马来·越南·韩国各 2 / 印度·澳洲·英国·法国·俄罗斯·巴西各 1）。⚠️ 共用同一 UUID 且无加密，仅适合测试。
+**测试夹具约定**：解析器用 110 条合成 vless 节点（`198.51.100.0/24` 文档网段、合成 UUID、17 个国家和地区名）做回归测试；真实订阅只在本机使用，不进入仓库。
 
 ---
 
@@ -276,7 +276,7 @@ rules:
 | 阶段 | 内容 | 验收 | 预估 |
 | --- | --- | --- | --- |
 | M0 | Wails 工程 + 内嵌 mihomo + 单端口闭环 | `curl -x socks5h://127.0.0.1:20001 ipinfo` 出节点 IP | 0.5–1 天 |
-| M1 | 订阅 + 解析 + 节点库 | 测试订阅 110 节点全入库、国家正确 | 1–2 天 |
+| M1 | 订阅 + 解析 + 节点库 | 110 条测试夹具全入库、国家识别正确 | 1–2 天 |
 | M2 | 端口映射 + 配置生成 + 热重载 | 110 端口全 LISTEN，出口 110/110 匹配 | 1–2 天 |
 | M3 | GUI 主流程 + 出口实测 | 日常可用 | 2–3 天 |
 | M4 | 稳定性（刷新/冲突/托盘/日志） | 挂机 24h，端口不漂 | 1–2 天 |

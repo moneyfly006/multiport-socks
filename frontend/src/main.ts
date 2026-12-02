@@ -41,7 +41,7 @@ function navBtn(page: PageName): string {
 function shellHTML(): string {
   return `
     <aside class="sidebar">
-      <div class="brand"><div class="brand-mark">MP</div><div><strong>MultiPort</strong><span>SOCKS</span></div>${showMockBadge ? '<b class="mock-badge">MOCK</b>' : ''}</div>
+      <div class="brand"><div class="brand-mark">S</div><div><strong>SOCKS</strong><span>矩阵</span></div>${showMockBadge ? '<b class="mock-badge">MOCK</b>' : ''}</div>
       <nav>${(['ports', 'subs', 'settings', 'logs'] as PageName[]).map(navBtn).join('')}</nav>
       <div class="side-foot">
         <button type="button" id="appVersion" class="app-version" title="点击检查更新">应用 ${escapeHtml(appVersion ? formatVersion(appVersion) : 'v0.2.2')}</button>
@@ -138,7 +138,7 @@ function pageSignature(): string {
     case 'ports':
       return [app.running, app.probing, ui.busy, app.portCount, app.countryCount, app.lastError, ui.search, ui.country, ui.copyFormat, app.subscriptions.length, manualNodeIDs.size, ui.onboardingImport?.failed ?? -1].join('|')
     case 'subs':
-      return [ui.busy, ui.subscriptionImportMode, app.subscriptions.length, JSON.stringify(app.subscriptions), JSON.stringify(ui.subsImport), app.nodeCount].join('|')
+      return [ui.busy, ui.subscriptionImportMode, app.subscriptions.length, JSON.stringify(app.subscriptions), JSON.stringify(ui.subsImport), app.nodeCount, ui.editingSubId, JSON.stringify(ui.subsEditDraft)].join('|')
     case 'settings':
       return [ui.busy, JSON.stringify(app.settings), appVersion, app.kernelVersion].join('|')
     default:

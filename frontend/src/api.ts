@@ -29,6 +29,7 @@ export interface GoApp {
   DeleteNode(nodeId: string): Promise<void>
   GetManualNodeIDs(): Promise<string[]>
   DeleteSubscription(id: string): Promise<void>
+  UpdateSubscription(sub: Subscription): Promise<void>
   UpdateSettings(s: Settings): Promise<void>
   GetLogs(): Promise<string[]>
   OpenDataDir(): Promise<void>
@@ -226,7 +227,7 @@ function makeMock(): GoApp {
   const delay = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms))
 
   // mock 自动更新：检查固定返回 0.2.1，下载用定时器模拟进度。
-  const mockAppVersion = '0.2.2'
+  const mockAppVersion = '0.3.0'
   const mockUpdate = emptyUpdateStatus()
   const mockRelease: UpdateCheckResult = {
     current: mockAppVersion,
@@ -510,6 +511,13 @@ function makeMock(): GoApp {
     },
     async QuitApp() {
       log('退出应用（mock）：真实环境会立即退出进程')
+    },
+    async UpdateSubscription(sub: Subscription) {
+      await delay(200)
+      const index = state.subscriptions.findIndex((item) => item.id === sub.id)
+      if (index < 0) throw new Error('订阅不存在')
+      state.subscriptions[index] = { ...state.subscriptions[index], ...sub }
+      log(`已更新订阅「${sub.name}」（mock）`)
     },
     async UninstallData() {
       await delay(300)

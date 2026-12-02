@@ -1,5 +1,5 @@
 import { api } from '../api'
-import { act, app, formatTime, importNodeLinks, maskURL, parseUserInfo, toast, ui } from '../state'
+import { act, app, emit, formatTime, importNodeLinks, maskURL, parseUserInfo, toast, ui } from '../state'
 import { escapeHtml } from '../escape'
 import { confirmAction } from './confirm'
 import type { Subscription } from '../types'
@@ -35,6 +35,49 @@ export function renderSubs(root: HTMLElement) {
       void act('refresh', () => api.Refresh(), name ? `已刷新「${name}」` : '订阅已刷新')
     })
   })
+  root.querySelectorAll<HTMLButtonElement>('[data-edit]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = btn.dataset.edit || ''
+      const sub = app.subscriptions.find((item) => item.id === id)
+      if (!sub) return
+      ui.editingSubId = id
+      ui.subsEditDraft = { name: sub.name, url: sub.url, ua: sub.ua || '' }
+      emit()
+    })
+  })
+  const editForm = root.querySelector<HTMLFormElement>('#editSub')
+  if (editForm) {
+    const sub = app.subscriptions.find((item) => item.id === (editForm.dataset.editId || ''))
+    editForm.addEventListener('input', (event) => {
+      const input = event.target as HTMLInputElement
+      if (input.name === 'name') ui.subsEditDraft.name = input.value
+      if (input.name === 'url') ui.subsEditDraft.url = input.value
+      if (input.name === 'ua') ui.subsEditDraft.ua = input.value
+    })
+    editForm.querySelector('[data-cancel-edit]')?.addEventListener('click', () => {
+      ui.editingSubId = ''
+      emit()
+    })
+    editForm.addEventListener('submit', (event) => {
+      event.preventDefault()
+      if (!sub) return
+      const name = ui.subsEditDraft.name.trim()
+      const url = ui.subsEditDraft.url.trim()
+      const ua = ui.subsEditDraft.ua.trim()
+      if (!name) return toast('订阅名称不能为空', 'err')
+      if (!/^https?:\/\//i.test(url)) return toast('订阅地址需要以 http:// 或 https:// 开头', 'err')
+      const urlChanged = url !== sub.url
+      void act('editSub', async () => {
+        await api.UpdateSubscription({ ...sub, name, url, ua })
+        if (urlChanged) await api.Refresh()
+      }, urlChanged ? '订阅已更新，正在用新地址刷新' : '订阅已更新').then((ok) => {
+        if (ok) {
+          ui.editingSubId = ''
+          emit()
+        }
+      })
+    })
+  }
   root.querySelectorAll<HTMLButtonElement>('[data-del]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const id = btn.dataset.del || ''
@@ -91,7 +134,21 @@ function submitNode(e: Event) {
   void importNodeLinks('subs', text)
 }
 
+function editCard(s: Subscription): string {
+  const d = ui.subsEditDraft
+  return `<form id="editSub" class="card add-sub-form sub-edit-form" data-edit-id="${escapeHtml(s.id)}">
+    <div class="form-grid">
+      <label>名称<input name="name" value="${escapeHtml(d.name)}" required /></label>
+      <label class="wide">订阅 URL<input name="url" type="url" value="${escapeHtml(d.url)}" required /></label>
+      <label>User-Agent<input name="ua" value="${escapeHtml(d.ua)}" placeholder="可空" /></label>
+      <button class="primary align-end" type="submit" ${ui.busy ? 'disabled' : ''}>${ui.busy === 'editSub' ? '<span class="spinner"></span> 保存中' : '保存修改'}</button>
+    </div>
+    <div class="node-import-foot"><span>保存后点「刷新」用新地址更新节点；UA 留空使用默认。修改不会删除已分配的端口。</span><button type="button" class="ghost" data-cancel-edit>取消</button></div>
+  </form>`
+}
+
 function card(s: Subscription): string {
+  if (ui.editingSubId === s.id) return editCard(s)
   const info = parseUserInfo(s.userInfo)
   const ok = s.lastStatus === 'ok'
   const pending = s.lastStatus === ''
@@ -100,5 +157,5 @@ function card(s: Subscription): string {
   return `<article class="card sub-card"><header><div><strong title="${escapeHtml(s.name)}">${escapeHtml(s.name)}</strong><span class="node-count">${s.nodeCount} 节点</span></div><span class="pill ${statusClass}" title="${escapeHtml(s.lastStatus || '未拉取')}">${escapeHtml(statusText)}</span></header>
     <div class="sub-url mono" title="${escapeHtml(maskURL(s.url))}">${escapeHtml(maskURL(s.url))}</div><div class="traffic"><div style="width:${info.percent.toFixed(1)}%"></div></div>
     <dl><div><dt>已用 / 总量</dt><dd>${info.used} / ${info.total}</dd></div><div><dt>上次拉取</dt><dd>${formatTime(s.lastFetch)}</dd></div><div><dt>到期时间</dt><dd>${info.expire}</dd></div><div><dt>间隔 / UA</dt><dd class="clip" title="${escapeHtml(s.ua || '默认 UA')}">${s.intervalHours ? `每 ${s.intervalHours} 小时` : '手动'} · ${escapeHtml(s.ua || '默认 UA')}</dd></div></dl>
-    <footer><button data-refresh="${escapeHtml(s.id)}" data-refresh-name="${escapeHtml(s.name)}" ${ui.busy ? 'disabled' : ''}>刷新</button><button class="danger ghost" data-del="${escapeHtml(s.id)}" ${ui.busy ? 'disabled' : ''}>删除</button></footer></article>`
+    <footer><button data-edit="${escapeHtml(s.id)}" ${ui.busy ? 'disabled' : ''}>编辑</button><button data-refresh="${escapeHtml(s.id)}" data-refresh-name="${escapeHtml(s.name)}" ${ui.busy ? 'disabled' : ''}>刷新</button><button class="danger ghost" data-del="${escapeHtml(s.id)}" ${ui.busy ? 'disabled' : ''}>删除</button></footer></article>`
 }

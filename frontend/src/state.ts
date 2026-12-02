@@ -26,6 +26,8 @@ export const ui = {
   onboardingImport: null as ImportResult | null,
   subsImport: null as ImportResult | null,
   subscriptionImportMode: 'subscription' as 'subscription' | 'node',
+  editingSubId: '',
+  subsEditDraft: { name: '', url: '', ua: '' },
 }
 
 export let app: AppState = emptyState()

@@ -245,7 +245,7 @@ function bodyHtml(): string {
     case 'installing':
       return `<p class="update-line"><span class="spinner"></span> ${escapeHtml(view.message || '正在安装更新…')}</p>`
     case 'done':
-      return `<p class="update-line ok">✓ ${escapeHtml(view.message || '更新完成')}</p><p class="update-hint">应用会自动重启；若没有自动重启，请手动打开 MultiPort SOCKS。</p>`
+      return `<p class="update-line ok">✓ ${escapeHtml(view.message || '更新完成')}</p><p class="update-hint">应用会自动重启；若没有自动重启，请手动打开 SOCKS矩阵。</p>`
     case 'cancelled':
       return `<p class="update-line">${escapeHtml(view.message || '更新已取消')}</p><p class="update-hint">可以随时重新检查并继续更新。</p>`
     case 'error':

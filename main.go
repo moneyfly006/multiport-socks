@@ -37,7 +37,7 @@ func main() {
 	hideOnClose := app.GetState().Settings.MinimizeToTray
 
 	err = wails.Run(&options.App{
-		Title:             "MultiPort SOCKS " + version.Display(),
+		Title:             "SOCKS矩阵 " + version.Display(),
 		Width:             1180,
 		Height:            760,
 		MinWidth:          900,

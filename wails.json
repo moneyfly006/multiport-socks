@@ -1,6 +1,6 @@
 {
   "$schema": "https://wails.io/schemas/config.v2.json",
-  "name": "MultiPort SOCKS",
+  "name": "SOCKS矩阵",
   "outputfilename": "multiport-socks",
   "frontend:install": "npm install",
   "frontend:build": "npm run build",
@@ -8,8 +8,8 @@
   "frontend:dev:serverUrl": "auto",
   "info": {
     "companyName": "moneyfly006",
-    "productName": "MultiPort SOCKS",
-    "productVersion": "0.2.2",
+    "productName": "SOCKS矩阵",
+    "productVersion": "0.3.0",
     "copyright": "GPL-3.0",
     "comments": "订阅驱动的多端口 SOCKS5/HTTP 本地代理，一节点一端口。"
   },

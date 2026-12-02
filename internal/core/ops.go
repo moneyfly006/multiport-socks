@@ -5,6 +5,7 @@ import (
 	"crypto/sha1"
 	"encoding/hex"
 	"fmt"
+	"net/url"
 	"sort"
 	"strings"
 	"time"
@@ -301,6 +302,42 @@ func (c *Core) DeleteSubscription(id string) error {
 	}
 	c.logf("已删除订阅 [%s]", name)
 	return nil
+}
+
+// UpdateSubscription 编辑已有订阅（名称 / URL / UA / 刷新间隔），只更新元数据，不触发拉取。
+func (c *Core) UpdateSubscription(sub types.Subscription) error {
+	sub.Name = strings.TrimSpace(sub.Name)
+	sub.URL = strings.TrimSpace(sub.URL)
+	sub.UA = strings.TrimSpace(sub.UA)
+	if sub.Name == "" {
+		return fmt.Errorf("订阅名称不能为空")
+	}
+	if sub.URL == "" {
+		return fmt.Errorf("订阅地址不能为空")
+	}
+	u, err := url.Parse(sub.URL)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return fmt.Errorf("订阅地址格式不正确（需要 http/https）")
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for i := range c.subs {
+		if c.subs[i].ID != sub.ID {
+			continue
+		}
+		c.subs[i].Name = sub.Name
+		c.subs[i].URL = sub.URL
+		c.subs[i].UA = sub.UA
+		if sub.IntervalHours > 0 {
+			c.subs[i].IntervalHours = sub.IntervalHours
+		}
+		if err := c.st.SaveSubscription(c.subs[i]); err != nil {
+			return err
+		}
+		c.logf("已更新订阅 [%s]", sub.Name)
+		return nil
+	}
+	return fmt.Errorf("订阅不存在")
 }
 
 // ---------------------------------------------------------------------------

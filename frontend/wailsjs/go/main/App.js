@@ -93,3 +93,7 @@ export function UpdateSettings(arg1) {
 export function UpdateStatus() {
   return window['go']['main']['App']['UpdateStatus']();
 }
+
+export function UpdateSubscription(arg1) {
+  return window['go']['main']['App']['UpdateSubscription'](arg1);
+}

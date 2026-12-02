@@ -175,6 +175,13 @@ func (a *App) DeleteSubscription(id string) error {
 	return a.core.DeleteSubscription(id)
 }
 
+// UpdateSubscription 编辑已有订阅（名称 / URL / UA）。
+func (a *App) UpdateSubscription(sub types.Subscription) error {
+	a.coreMu.RLock()
+	defer a.coreMu.RUnlock()
+	return a.core.UpdateSubscription(sub)
+}
+
 // AddNode 导入单条分享链接节点（手动节点；订阅刷新不会删除，nodeId→端口稳定，运行中热重载）。
 func (a *App) AddNode(link string) error {
 	a.coreMu.RLock()
