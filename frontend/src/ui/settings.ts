@@ -31,7 +31,7 @@ export function renderSettings(root: HTMLElement) {
       <section class="card setting-section">
         <header><div><h2>系统集成</h2><p>控制窗口关闭行为；托盘菜单可重新显示主窗口或停止代理。</p></div></header>
         <div class="setting-row disabled"><div><strong>开机自启 <span class="version-tag">v0.2</span></strong><small>登录系统后自动启动应用。</small></div><label class="switch"><input type="checkbox" disabled /><span></span></label></div>
-        <div class="setting-row"><div><strong>最小化到托盘</strong><small>关闭窗口时继续在后台运行端口；从菜单栏或右下角托盘恢复。</small></div><label class="switch"><input type="checkbox" name="minimizeToTray" ${s.minimizeToTray ? 'checked' : ''} /><span></span></label></div>
+        <div class="setting-row"><div><strong>关闭窗口时保留后台代理</strong><small>开启：点关闭按钮只隐藏窗口，端口继续运行，可从菜单栏托盘恢复；关闭：直接退出应用。<b>本项修改在下次启动生效</b>。无论开关如何，Cmd+Q、程序坞「退出」、托盘「退出」都会立即退出。</small></div><label class="switch"><input type="checkbox" name="minimizeToTray" ${s.minimizeToTray ? 'checked' : ''} /><span></span></label></div>
       </section>
       <section class="card setting-section" id="about">
         <header><div><h2>关于</h2><p>版本信息、自动更新与本地数据管理。</p></div></header>
@@ -39,6 +39,7 @@ export function renderSettings(root: HTMLElement) {
         <div class="setting-row"><div><strong>内核版本</strong><small>内嵌 mihomo 内核，随应用一起发布，无需单独安装。</small></div><div class="about-actions"><span class="mono about-kernel">${escapeHtml(app.kernelVersion || 'mihomo')}</span></div></div>
         <div class="setting-row"><div><strong>数据目录</strong><small>订阅、节点、端口映射、设置与内核缓存都保存在这里。</small></div><button type="button" id="aboutDir">打开数据目录</button></div>
         <div class="setting-row"><div><strong>清除本地数据 / 缓存</strong><small>删除订阅、节点、端口映射、设置、内核缓存与更新临时文件。操作不可撤销，需要二次确认。</small></div><button type="button" id="aboutClean" class="danger">清除本地数据</button></div>
+        <div class="setting-row"><div><strong>退出应用</strong><small>立即停止内核、释放全部端口并退出进程。也可以使用 Cmd+Q 或程序坞右键「退出」。</small></div><button type="button" id="aboutQuit" class="danger">退出应用</button></div>
         <div class="setting-row about-uninstall"><div><strong>卸载应用</strong><small>macOS：把 MultiPort SOCKS.app 拖到废纸篓，再点上方「清除本地数据」删除订阅、节点、端口映射与缓存。<br />Windows：删除 multiport-socks.exe（免安装程序），再点「清除本地数据」。</small></div></div>
       </section>
       <div class="settings-actions"><button class="primary large" type="submit" ${ui.busy ? 'disabled' : ''}>${ui.busy === 'save' ? '<span class="spinner"></span> 保存中' : '保存设置'}</button><button type="button" id="openDir">打开数据目录</button><span>更改起始端口后建议重启内核（停止 → 启动）确认新端口。</span></div>
@@ -96,6 +97,9 @@ export function renderSettings(root: HTMLElement) {
   })
   root.querySelector('#aboutClean')?.addEventListener('click', () => {
     void confirmCleanData()
+  })
+  root.querySelector('#aboutQuit')?.addEventListener('click', () => {
+    void api.QuitApp()
   })
 }
 

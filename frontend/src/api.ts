@@ -38,6 +38,7 @@ export interface GoApp {
   UpdateStatus(): Promise<UpdateStatus>
   CancelUpdate(): Promise<void>
   UninstallData(): Promise<string[]>
+  QuitApp(): Promise<void>
 }
 
 declare global {
@@ -496,6 +497,9 @@ function makeMock(): GoApp {
       mockUpdate.message = '更新已取消（mock）'
       mockUpdate.updatedAt = Math.floor(Date.now() / 1000)
       log('已取消更新（mock）')
+    },
+    async QuitApp() {
+      log('退出应用（mock）：真实环境会立即退出进程')
     },
     async UninstallData() {
       await delay(300)

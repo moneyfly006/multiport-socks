@@ -86,6 +86,12 @@ func (a *App) autoCheckUpdate() {
 	}()
 }
 
+// QuitApp 立即退出应用（前端「退出应用」按钮 / 菜单调用）。
+// 先置退出标记，再走 Wails Quit，避免任何拦截逻辑把退出请求吞掉。
+func (a *App) QuitApp() {
+	requestQuit(a)
+}
+
 // Shutdown 由 Wails 在退出前调用：停止内核并释放端口。
 func (a *App) Shutdown(ctx context.Context) {
 	a.tray.Stop()

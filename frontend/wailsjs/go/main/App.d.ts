@@ -31,6 +31,8 @@ export function OpenDataDir():Promise<void>;
 
 export function ProbeAll():Promise<void>;
 
+export function QuitApp():Promise<void>;
+
 export function Refresh():Promise<void>;
 
 export function Start():Promise<void>;

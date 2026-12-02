@@ -148,7 +148,7 @@ func TestFindFreeRange(t *testing.T) {
 	if start < 45000 || start+9 > 46000 {
 		t.Fatalf("返回起点越界: %d", start)
 	}
-	if !PortAvailable(start) || !PortAvailable(start + 9) {
+	if !PortAvailable(start) || !PortAvailable(start+9) {
 		t.Fatalf("返回区间不可绑: %d..%d", start, start+9)
 	}
 }

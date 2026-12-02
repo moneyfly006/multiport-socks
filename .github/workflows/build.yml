@@ -29,9 +29,10 @@ jobs:
         run: choco install nsis -y --no-progress
       - name: Build portable exe + NSIS installer
         shell: pwsh
+        timeout-minutes: 20
         run: |
           $env:PATH = "$env:USERPROFILE\go\bin;C:\Program Files (x86)\NSIS;$env:PATH"
-          wails build -platform windows/amd64 -tags "no_tailscale,no_zerotier,no_easytier" -ldflags "-s -w"
+          # 一次构建同时产出 exe 与 NSIS 安装包（避免重复构建导致耗时翻倍/卡住）
           wails build -platform windows/amd64 -nsis -tags "no_tailscale,no_zerotier,no_easytier" -ldflags "-s -w"
       - name: Package portable zip
         shell: pwsh
@@ -70,6 +71,7 @@ jobs:
           export PATH="$HOME/go/bin:$PATH"
           wails build -platform darwin/arm64 -tags "no_tailscale,no_zerotier,no_easytier" -ldflags "-s -w"
       - name: Package zip + dmg
+        timeout-minutes: 10
         run: |
           set -euo pipefail
           mkdir -p out

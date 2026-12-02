@@ -58,6 +58,10 @@ export function ProbeAll() {
   return window['go']['main']['App']['ProbeAll']();
 }
 
+export function QuitApp() {
+  return window['go']['main']['App']['QuitApp']();
+}
+
 export function Refresh() {
   return window['go']['main']['App']['Refresh']();
 }

@@ -12,7 +12,12 @@ extern void mpsTrayQuit(void);
 @end
 
 @implementation MPSTrayDelegate
-- (void)showApp:(id)sender { mpsTrayShow(); }
+- (void)showApp:(id)sender {
+    // 关闭窗口采用 NSApp hide（Wails HideWindowOnClose），从托盘恢复时要先取消隐藏并激活。
+    [NSApp unhide:nil];
+    [NSApp activateIgnoringOtherApps:YES];
+    mpsTrayShow();
+}
 - (void)toggleProxy:(id)sender { mpsTrayToggle(); }
 - (void)quitApp:(id)sender { mpsTrayQuit(); }
 @end
