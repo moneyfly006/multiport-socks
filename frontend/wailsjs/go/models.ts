@@ -172,6 +172,7 @@ export namespace version {
 	    url: string;
 	    size: number;
 	    contentType: string;
+	    digest: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new Asset(source);
@@ -183,6 +184,7 @@ export namespace version {
 	        this.url = source["url"];
 	        this.size = source["size"];
 	        this.contentType = source["contentType"];
+	        this.digest = source["digest"];
 	    }
 	}
 	export class CheckResult {

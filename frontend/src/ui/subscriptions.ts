@@ -84,7 +84,7 @@ export function renderSubs(root: HTMLElement) {
       const sub = app.subscriptions.find((s) => s.id === id)
       void confirmAction({
         title: '删除订阅',
-        message: `删除订阅「${sub?.name || id}」？\n其他订阅、手动节点和已保存端口映射不会受影响。`,
+        message: `删除订阅「${sub?.name || id}」？\n该订阅的 ${sub?.nodeCount ?? 0} 个节点及其本地端口会一起删除（手动节点与其它订阅不受影响）。`,
         confirmText: '删除',
         danger: true,
       }).then((ok) => {

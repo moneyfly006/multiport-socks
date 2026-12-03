@@ -11,6 +11,7 @@ type Asset struct {
 	URL         string `json:"url"`
 	Size        int64  `json:"size"`
 	ContentType string `json:"contentType"`
+	Digest      string `json:"digest"` // GitHub 提供的 "sha256:..."（旧接口可能为空）
 }
 
 // pickAsset 按当前平台挑选最合适的安装包。

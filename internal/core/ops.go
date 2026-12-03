@@ -26,6 +26,7 @@ func (c *Core) Refresh(ctx context.Context) error {
 	subs := make([]types.Subscription, len(c.subs))
 	copy(subs, c.subs)
 	settings := c.settings // 快照，避免循环里锁外读 c.settings 与 UpdateSettings 竞争
+	prevNodes := append([]types.Node(nil), c.nodes...)
 	c.mu.RUnlock()
 	if len(subs) == 0 {
 		return fmt.Errorf("还没有订阅：请先在「订阅」页粘贴机场订阅地址")
@@ -43,6 +44,12 @@ func (c *Core) Refresh(ctx context.Context) error {
 			safeErr := sanitizeSubError(err.Error())
 			c.logf("订阅 [%s] 拉取失败: %s", sub.Name, safeErr)
 			sub.LastStatus = "error: " + safeErr
+			retained := retainSubNodes(prevNodes, sub.ID, seen)
+			if len(retained) > 0 {
+				c.logf("订阅 [%s] 沿用上次缓存的 %d 个节点", sub.Name, len(retained))
+				all = append(all, retained...)
+				sub.NodeCount = len(retained)
+			}
 			updated[sub.ID] = sub
 			continue
 		}
@@ -51,6 +58,12 @@ func (c *Core) Refresh(ctx context.Context) error {
 			safeErr := sanitizeSubError(err.Error())
 			c.logf("订阅 [%s] 解析失败: %s", sub.Name, safeErr)
 			sub.LastStatus = "error: " + safeErr
+			retained := retainSubNodes(prevNodes, sub.ID, seen)
+			if len(retained) > 0 {
+				c.logf("订阅 [%s] 沿用上次缓存的 %d 个节点", sub.Name, len(retained))
+				all = append(all, retained...)
+				sub.NodeCount = len(retained)
+			}
 			updated[sub.ID] = sub
 			continue
 		}
@@ -71,6 +84,7 @@ func (c *Core) Refresh(ctx context.Context) error {
 				continue // 多订阅合并去重
 			}
 			seen[n.ID] = true
+			n.SubID = sub.ID // 记录来源订阅，删除订阅时据此清理节点与端口
 			n.SeenAt = now.Unix()
 			n.Enabled = true
 			n.Country, n.CountryCode, n.Flag = geo.Detect(n.Name, n.Server)
@@ -339,7 +353,46 @@ func (c *Core) DeleteSubscription(id string) error {
 	if err := c.st.DeleteSubscription(id); err != nil {
 		return fmt.Errorf("删除订阅失败: %w", err)
 	}
-	c.logf("已删除订阅 [%s]", name)
+
+	// 同步删除该订阅来源的节点与端口：否则出口列表里会留下永远删不掉的孤儿节点。
+	removed := make(map[string]bool, 32)
+	manualIDs := make(map[string]bool, len(c.manual))
+	for _, n := range c.manual {
+		manualIDs[n.ID] = true
+	}
+	kept := make([]types.Node, 0, len(c.nodes))
+	for _, n := range c.nodes {
+		// 老版本数据库里的订阅节点没有 SubID；只要不是手动节点，也一并清掉，避免升级后残留孤儿。
+		if n.SubID == id || (n.SubID == "" && !manualIDs[n.ID]) {
+			removed[n.ID] = true
+			continue
+		}
+		kept = append(kept, n)
+	}
+	c.nodes = kept
+	for nodeID := range removed {
+		delete(c.ports, nodeID)
+	}
+	// 只持久化订阅节点；手动节点有自己的表。
+	subNodes := make([]types.Node, 0, len(c.nodes))
+	for _, n := range c.nodes {
+		if n.SubID != "" {
+			subNodes = append(subNodes, n)
+		}
+	}
+	_ = c.st.SaveNodes(subNodes)
+	_ = c.st.SavePortMap(c.ports) // SavePortMap 会顺手清理已删除节点的端口行
+	if c.running {
+		if len(c.nodes) == 0 {
+			_ = c.k.Stop()
+			c.running = false
+			c.logf("删除订阅后已无节点，内核已停止")
+		} else if err := c.reloadLocked(); err != nil {
+			c.lastErr = err.Error()
+			c.logf("删除订阅后热重载失败：%v", err)
+		}
+	}
+	c.logf("已删除订阅 [%s]，同时移除 %d 个节点与对应端口", name, len(removed))
 	return nil
 }
 
@@ -815,4 +868,17 @@ func sanitizeSubError(msg string) string {
 	msg = subUserInfoRe.ReplaceAllString(msg, "://***@")
 	msg = subTokenRe.ReplaceAllString(msg, "${1}***")
 	return msg
+}
+
+// retainSubNodes 把某个订阅上一次成功拉取到的节点重新放进本轮结果（订阅临时失败时保留缓存）。
+func retainSubNodes(prev []types.Node, subID string, seen map[string]bool) []types.Node {
+	out := make([]types.Node, 0, 32)
+	for _, n := range prev {
+		if n.SubID != subID || seen[n.ID] {
+			continue
+		}
+		seen[n.ID] = true
+		out = append(out, n)
+	}
+	return out
 }

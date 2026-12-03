@@ -20,6 +20,7 @@ type Node struct {
 	ExitIP      string         `json:"exitIp"`
 	ExitCountry string         `json:"exitCountry"`
 	SupportedBy string         `json:"supportedBy"` // 内核 id：mihomo | sing-box | xray
+	SubID       string         `json:"subId"`       // 来源订阅 id；空字符串表示手动导入
 	SeenAt      int64          `json:"seenAt"`
 }
 

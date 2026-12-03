@@ -69,6 +69,7 @@ type releaseResponse struct {
 		URL         string `json:"browser_download_url"`
 		Size        int64  `json:"size"`
 		ContentType string `json:"content_type"`
+		Digest      string `json:"digest"`
 	} `json:"assets"`
 }
 
@@ -215,6 +216,7 @@ func checkLatestAt(ctx context.Context, endpoint string) (CheckResult, error) {
 			URL:         a.URL,
 			Size:        a.Size,
 			ContentType: a.ContentType,
+			Digest:      a.Digest,
 		})
 	}
 	return result, nil
@@ -537,6 +539,13 @@ func (m *Manager) download(ctx context.Context, dir string, asset Asset) (string
 	if info.Size() < 1024 {
 		_ = os.Remove(path)
 		return "", fmt.Errorf("下载文件过小（%s），可能不是有效安装包", humanBytes(info.Size()))
+	}
+	// GitHub 的 asset 带 digest 时必须校验 SHA256，避免 CDN/代理返回错误内容或发布端被替换。
+	if asset.Digest != "" {
+		if err := verifyDigest(path, asset.Digest); err != nil {
+			_ = os.Remove(path)
+			return "", err
+		}
 	}
 	return path, nil
 }
