@@ -27,6 +27,8 @@ export interface GoApp {
   AddNode(link: string): Promise<void>
   AddNodes(text: string): Promise<ImportResult>
   DeleteNode(nodeId: string): Promise<void>
+  DeleteNodes(nodeIds: string[]): Promise<void>
+  ClearHiddenNodes(): Promise<void>
   GetManualNodeIDs(): Promise<string[]>
   DeleteSubscription(id: string): Promise<void>
   UpdateSubscription(sub: Subscription): Promise<void>
@@ -227,7 +229,7 @@ function makeMock(): GoApp {
   const delay = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms))
 
   // mock 自动更新：检查固定返回 0.2.1，下载用定时器模拟进度。
-  const mockAppVersion = '0.3.4'
+  const mockAppVersion = '0.3.5'
   const mockUpdate = emptyUpdateStatus()
   const mockRelease: UpdateCheckResult = {
     current: mockAppVersion,
@@ -417,6 +419,20 @@ function makeMock(): GoApp {
     async GetManualNodeIDs() {
       await delay(30)
       return [...manualNodeIDs]
+    },
+    async DeleteNodes(nodeIds: string[]) {
+      await delay(150)
+      const set = new Set(nodeIds)
+      state.ports = state.ports.filter((p) => !set.has(p.nodeId))
+      state.nodeCount = state.ports.length
+      state.portCount = state.ports.length
+      recount()
+      log(`已删除 ${nodeIds.length} 个节点（mock）`)
+    },
+    async ClearHiddenNodes() {
+      await delay(200)
+      state.hiddenCount = 0
+      log('已恢复隐藏节点（mock）')
     },
     async DeleteNode(nodeId) {
       await delay(120)

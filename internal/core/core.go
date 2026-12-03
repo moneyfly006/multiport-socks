@@ -33,8 +33,9 @@ type Core struct {
 
 	// mu 保护应用状态；网络/内核操作在锁内完成时注意不要回调到需要 mu 的地方。
 	mu          sync.RWMutex
-	nodes       []types.Node // 订阅节点 + 手动导入节点的合并视图
-	manual      []types.Node // 手动导入的节点（单独持久化，订阅刷新不覆盖）
+	nodes       []types.Node    // 订阅节点 + 手动导入节点的合并视图
+	manual      []types.Node    // 手动导入的节点（单独持久化，订阅刷新不覆盖）
+	hidden      map[string]bool // 用户从出口页删除的节点（持久化，刷新不再出现）
 	ports       map[string]int
 	settings    types.Settings
 	subs        []types.Subscription
@@ -108,6 +109,21 @@ func New(homeDir string) (*Core, error) {
 	}
 	if pm, err := st.GetPortMap(); err == nil && pm != nil {
 		c.ports = pm
+	}
+	c.hidden = make(map[string]bool, 16)
+	if ids, err := st.ListHiddenNodeIDs(); err == nil {
+		for _, id := range ids {
+			c.hidden[id] = true
+		}
+	}
+	if len(c.hidden) > 0 {
+		kept := c.nodes[:0]
+		for _, n := range c.nodes {
+			if !c.hidden[n.ID] {
+				kept = append(kept, n)
+			}
+		}
+		c.nodes = kept
 	}
 	// 内核日志接入应用日志（只转发 WARNING 及以上）。
 	kernel.SetLogSink(func(line string) { c.logf("%s", line) })

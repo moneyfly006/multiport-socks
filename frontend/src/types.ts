@@ -45,6 +45,7 @@ export interface AppState {
   kernelVersion: string
   nodeCount: number
   countryCount: number
+  hiddenCount: number
   portCount: number
   probing: boolean
   probeAt: number
@@ -71,6 +72,7 @@ export function emptyState(): AppState {
     kernelVersion: 'dev',
     nodeCount: 0,
     countryCount: 0,
+    hiddenCount: 0,
     portCount: 0,
     probing: false,
     probeAt: 0,

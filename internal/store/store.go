@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"sync"
+	"time"
 
 	_ "modernc.org/sqlite"
 
@@ -38,6 +39,12 @@ type Store interface {
 	Subscriptions() ([]types.Subscription, error)
 	SaveSubscription(types.Subscription) error
 	DeleteSubscription(id string) error
+
+	// 被用户从出口页删除的节点：持久化后订阅刷新也不会再出现。
+	ListHiddenNodeIDs() ([]string, error)
+	AddHiddenNodeIDs(ids []string) error
+	RemoveHiddenNodeIDs(ids []string) error
+	ClearHiddenNodeIDs() error
 }
 
 type sqlStore struct {
@@ -67,6 +74,7 @@ CREATE TABLE IF NOT EXISTS manual_nodes (id TEXT PRIMARY KEY, data TEXT NOT NULL
 CREATE TABLE IF NOT EXISTS node_ports (node_id TEXT PRIMARY KEY, port INTEGER NOT NULL, country_code TEXT, name TEXT, assigned_at INTEGER, last_seen INTEGER);
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS subscriptions (id TEXT PRIMARY KEY, data TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS hidden_nodes (node_id TEXT PRIMARY KEY, added_at INTEGER NOT NULL);
 `); err != nil {
 		_ = db.Close()
 		return nil, err
@@ -347,4 +355,69 @@ func credentialFromRaw(raw map[string]any) string {
 		}
 	}
 	return ""
+}
+
+func (s *sqlStore) ListHiddenNodeIDs() ([]string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	rows, err := s.db.Query(`SELECT node_id FROM hidden_nodes`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		out = append(out, id)
+	}
+	return out, rows.Err()
+}
+
+func (s *sqlStore) AddHiddenNodeIDs(ids []string) error {
+	if len(ids) == 0 {
+		return nil
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	now := time.Now().Unix()
+	for _, id := range ids {
+		if _, err := tx.Exec(`INSERT OR REPLACE INTO hidden_nodes(node_id, added_at) VALUES(?,?)`, id, now); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+func (s *sqlStore) RemoveHiddenNodeIDs(ids []string) error {
+	if len(ids) == 0 {
+		return nil
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	for _, id := range ids {
+		if _, err := tx.Exec(`DELETE FROM hidden_nodes WHERE node_id=?`, id); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+func (s *sqlStore) ClearHiddenNodeIDs() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	_, err := s.db.Exec(`DELETE FROM hidden_nodes`)
+	return err
 }

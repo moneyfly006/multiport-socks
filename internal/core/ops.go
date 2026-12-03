@@ -27,6 +27,10 @@ func (c *Core) Refresh(ctx context.Context) error {
 	copy(subs, c.subs)
 	settings := c.settings // 快照，避免循环里锁外读 c.settings 与 UpdateSettings 竞争
 	prevNodes := append([]types.Node(nil), c.nodes...)
+	hidden := make(map[string]bool, len(c.hidden))
+	for id := range c.hidden {
+		hidden[id] = true
+	}
 	c.mu.RUnlock()
 	if len(subs) == 0 {
 		return fmt.Errorf("还没有订阅：请先在「订阅」页粘贴机场订阅地址")
@@ -44,7 +48,7 @@ func (c *Core) Refresh(ctx context.Context) error {
 			safeErr := sanitizeSubError(err.Error())
 			c.logf("订阅 [%s] 拉取失败: %s", sub.Name, safeErr)
 			sub.LastStatus = "error: " + safeErr
-			retained := retainSubNodes(prevNodes, sub.ID, seen)
+			retained := retainSubNodes(prevNodes, sub.ID, seen, hidden)
 			if len(retained) > 0 {
 				c.logf("订阅 [%s] 沿用上次缓存的 %d 个节点", sub.Name, len(retained))
 				all = append(all, retained...)
@@ -58,7 +62,7 @@ func (c *Core) Refresh(ctx context.Context) error {
 			safeErr := sanitizeSubError(err.Error())
 			c.logf("订阅 [%s] 解析失败: %s", sub.Name, safeErr)
 			sub.LastStatus = "error: " + safeErr
-			retained := retainSubNodes(prevNodes, sub.ID, seen)
+			retained := retainSubNodes(prevNodes, sub.ID, seen, hidden)
 			if len(retained) > 0 {
 				c.logf("订阅 [%s] 沿用上次缓存的 %d 个节点", sub.Name, len(retained))
 				all = append(all, retained...)
@@ -84,6 +88,9 @@ func (c *Core) Refresh(ctx context.Context) error {
 				continue // 多订阅合并去重
 			}
 			seen[n.ID] = true
+			if hidden[n.ID] {
+				continue // 用户已在出口页删除该节点，刷新不再恢复
+			}
 			n.SubID = sub.ID // 记录来源订阅，删除订阅时据此清理节点与端口
 			n.SeenAt = now.Unix()
 			n.Enabled = true
@@ -132,6 +139,15 @@ func (c *Core) Refresh(ctx context.Context) error {
 	}
 
 	merged := mergeNodes(all, c.manual)
+	if len(c.hidden) > 0 {
+		kept := merged[:0]
+		for _, n := range merged {
+			if !c.hidden[n.ID] {
+				kept = append(kept, n)
+			}
+		}
+		merged = kept
+	}
 	if valid, skipped := configgen.FilterValidNodes(merged); len(skipped) > 0 {
 		for _, msg := range skipped {
 			c.logf("已跳过无效节点：%s", msg)
@@ -614,6 +630,18 @@ func (c *Core) AddNodes(text string) (types.ImportResult, error) {
 		return res, fmt.Errorf("%s", msg)
 	}
 
+	// 手动重新导入的节点如果之前被隐藏，先解除隐藏（用户主动加回来的应该出现）。
+	unhideIDs := make([]string, 0, len(added))
+	for _, n := range added {
+		if c.hidden[n.ID] {
+			unhideIDs = append(unhideIDs, n.ID)
+			delete(c.hidden, n.ID)
+		}
+	}
+	if len(unhideIDs) > 0 {
+		_ = c.st.RemoveHiddenNodeIDs(unhideIDs)
+	}
+
 	prevManual, prevNodes := len(c.manual), len(c.nodes)
 	rollback := func() {
 		c.manual = c.manual[:prevManual]
@@ -675,64 +703,131 @@ func (c *Core) AddNode(link string) error {
 }
 
 // DeleteNode 删除手动导入的节点并立即释放其端口；订阅节点需通过删除订阅处理。
+// DeleteNode 删除单个节点（手动节点永久删除；订阅节点隐藏，刷新后不再出现）。
 func (c *Core) DeleteNode(nodeID string) error {
-	nodeID = strings.TrimSpace(nodeID)
-	if nodeID == "" {
-		return fmt.Errorf("节点 ID 不能为空")
+	return c.DeleteNodes([]string{nodeID})
+}
+
+// DeleteNodes 批量删除节点：释放端口、持久化、必要时热重载内核。
+func (c *Core) DeleteNodes(ids []string) error {
+	unique := make([]string, 0, len(ids))
+	seenIDs := make(map[string]bool, len(ids))
+	for _, id := range ids {
+		id = strings.TrimSpace(id)
+		if id == "" || seenIDs[id] {
+			continue
+		}
+		seenIDs[id] = true
+		unique = append(unique, id)
 	}
+	if len(unique) == 0 {
+		return fmt.Errorf("没有要删除的节点")
+	}
+
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	idx := -1
-	for i := range c.manual {
-		if c.manual[i].ID == nodeID {
-			idx = i
-			break
-		}
+
+	manualSet := make(map[string]bool, len(c.manual))
+	for _, n := range c.manual {
+		manualSet[n.ID] = true
 	}
-	if idx < 0 {
-		for i := range c.nodes {
-			if c.nodes[i].ID == nodeID {
-				return fmt.Errorf("该节点来自订阅，请到「订阅」页删除对应订阅")
+	removed := make(map[string]bool, len(unique))
+	hiddenIDs := make([]string, 0, len(unique))
+	names := make([]string, 0, len(unique))
+	for _, id := range unique {
+		found := false
+		if manualSet[id] {
+			for i := range c.manual {
+				if c.manual[i].ID == id {
+					names = append(names, c.manual[i].DisplayName)
+					c.manual = append(c.manual[:i], c.manual[i+1:]...)
+					found = true
+					break
+				}
 			}
 		}
+		for i := range c.nodes {
+			if c.nodes[i].ID == id {
+				if !found {
+					names = append(names, c.nodes[i].DisplayName)
+				}
+				found = true
+				break
+			}
+		}
+		if !found {
+			continue
+		}
+		removed[id] = true
+		if !manualSet[id] {
+			// 订阅节点：隐藏并持久化，避免刷新后又冒出来。
+			c.hidden[id] = true
+			hiddenIDs = append(hiddenIDs, id)
+		}
+	}
+	if len(removed) == 0 {
 		return fmt.Errorf("节点不存在")
 	}
-	n := c.manual[idx]
-	c.manual = append(c.manual[:idx], c.manual[idx+1:]...)
-	for i := range c.nodes {
-		if c.nodes[i].ID == nodeID {
-			c.nodes = append(c.nodes[:i], c.nodes[i+1:]...)
-			break
+
+	kept := c.nodes[:0]
+	for _, n := range c.nodes {
+		if !removed[n.ID] {
+			kept = append(kept, n)
 		}
 	}
-	port, hadPort := c.ports[nodeID]
+	c.nodes = kept
+	for id := range removed {
+		if port, ok := c.ports[id]; ok {
+			delete(c.probes, port)
+			delete(c.ports, id)
+		}
+	}
+
+	// 落库：手动节点表、订阅节点表、隐藏列表、端口映射。
 	if err := c.st.SaveManualNodes(c.manual); err != nil {
-		// 落库失败：恢复内存，避免内存与库不一致。
-		c.manual = append(c.manual[:idx], append([]types.Node{n}, c.manual[idx:]...)...)
-		c.nodes = append(c.nodes, n)
-		return fmt.Errorf("删除手动节点失败: %w", err)
+		return fmt.Errorf("保存手动节点失败: %w", err)
 	}
-	if hadPort {
-		delete(c.ports, nodeID)
-		delete(c.probes, port)
-		if err := c.st.DeletePort(nodeID); err != nil {
-			c.logf("删除端口映射失败: %v", err)
-		}
-		if err := c.st.SavePortMap(c.ports); err != nil {
-			c.logf("保存端口映射失败: %v", err)
+	subNodes := make([]types.Node, 0, len(c.nodes))
+	for _, n := range c.nodes {
+		if !manualSet[n.ID] {
+			subNodes = append(subNodes, n)
 		}
 	}
+	_ = c.st.SaveNodes(subNodes)
+	if len(hiddenIDs) > 0 {
+		if err := c.st.AddHiddenNodeIDs(hiddenIDs); err != nil {
+			c.logf("持久化隐藏节点失败: %v", err)
+		}
+	}
+	_ = c.st.SavePortMap(c.ports)
+
 	if c.running {
-		if err := c.reloadLocked(); err != nil {
+		if len(c.nodes) == 0 {
+			_ = c.k.Stop()
+			c.running = false
+			c.logf("节点已全部删除，内核已停止")
+		} else if err := c.reloadLocked(); err != nil {
 			c.lastErr = err.Error()
-			return err
+			return fmt.Errorf("删除节点后热重载失败: %w", err)
 		}
 	}
-	if hadPort {
-		c.logf("已删除手动节点：%s（端口 %d 已释放）", n.DisplayName, port)
-	} else {
-		c.logf("已删除手动节点：%s（无端口映射）", n.DisplayName)
+	c.logf("已删除 %d 个节点：%s（订阅节点已隐藏，手动节点已永久删除）", len(removed), strings.Join(names, "、"))
+	return nil
+}
+
+// ClearHiddenNodes 清除「已隐藏节点」列表，并刷新订阅把节点重新拉回来。
+func (c *Core) ClearHiddenNodes() error {
+	c.mu.Lock()
+	c.hidden = make(map[string]bool, 16)
+	err := c.st.ClearHiddenNodeIDs()
+	c.mu.Unlock()
+	if err != nil {
+		return fmt.Errorf("清除隐藏列表失败: %w", err)
 	}
+	if err := c.Refresh(context.Background()); err != nil {
+		return fmt.Errorf("已清除隐藏列表，但刷新订阅失败: %w", err)
+	}
+	c.logf("已恢复全部被隐藏的节点")
 	return nil
 }
 
@@ -843,6 +938,7 @@ func (c *Core) State() types.AppState {
 	sort.Slice(views, func(i, j int) bool { return views[i].Port < views[j].Port })
 	st.Ports = views
 	st.CountryCount = len(countrySet)
+	st.HiddenCount = len(c.hidden)
 	return st
 }
 
@@ -871,10 +967,10 @@ func sanitizeSubError(msg string) string {
 }
 
 // retainSubNodes 把某个订阅上一次成功拉取到的节点重新放进本轮结果（订阅临时失败时保留缓存）。
-func retainSubNodes(prev []types.Node, subID string, seen map[string]bool) []types.Node {
+func retainSubNodes(prev []types.Node, subID string, seen map[string]bool, hidden map[string]bool) []types.Node {
 	out := make([]types.Node, 0, 32)
 	for _, n := range prev {
-		if n.SubID != subID || seen[n.ID] {
+		if n.SubID != subID || seen[n.ID] || hidden[n.ID] {
 			continue
 		}
 		seen[n.ID] = true

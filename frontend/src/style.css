@@ -222,3 +222,10 @@ textarea.batch-links { min-height: 148px; resize: vertical; font-family: ui-mono
 /* 订阅编辑表单：两列布局，URL 独占一行 */
 .sub-edit-form .form-grid { grid-template-columns: 1fr 1fr; }
 .sub-edit-form .form-grid .wide { grid-column: 1 / -1; }
+
+/* 出口页节点选择 */
+.sel-col { width: 34px; text-align: center; padding-left: 8px !important; padding-right: 4px !important; }
+.sel-col input { width: 14px; height: 14px; cursor: pointer; accent-color: var(--accent); }
+.ports-table tr.selected td { background: #16232e; }
+.ports-table tr.selected:hover td { background: #1b2b38; }
+.sel-info { color: var(--muted); font-size: 11px; white-space: nowrap; }

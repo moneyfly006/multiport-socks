@@ -22,8 +22,16 @@ export function CheckUpdate() {
   return window['go']['main']['App']['CheckUpdate']();
 }
 
+export function ClearHiddenNodes() {
+  return window['go']['main']['App']['ClearHiddenNodes']();
+}
+
 export function DeleteNode(arg1) {
   return window['go']['main']['App']['DeleteNode'](arg1);
+}
+
+export function DeleteNodes(arg1) {
+  return window['go']['main']['App']['DeleteNodes'](arg1);
 }
 
 export function DeleteSubscription(arg1) {

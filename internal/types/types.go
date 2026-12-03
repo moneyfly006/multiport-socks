@@ -106,6 +106,7 @@ type AppState struct {
 	KernelVersion string         `json:"kernelVersion"`
 	NodeCount     int            `json:"nodeCount"`
 	CountryCount  int            `json:"countryCount"`
+	HiddenCount   int            `json:"hiddenCount"`
 	PortCount     int            `json:"portCount"`
 	Probing       bool           `json:"probing"` // 出口实测进行中
 	ProbeAt       int64          `json:"probeAt"` // 上次实测完成时间（unix 秒，0=从未）

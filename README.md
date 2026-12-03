@@ -15,15 +15,15 @@ Windows / macOS 桌面应用 · 内嵌 mihomo 内核 · 不需要 v2rayN / Clash
 
 ## 下载
 
-[![macOS ARM64 · DMG](https://img.shields.io/badge/macOS_ARM64-DMG-000000?logo=apple&logoColor=white)](https://github.com/moneyfly006/multiport-socks/releases/download/v0.3.4/multiport-socks-macos-arm64.dmg)
-[![macOS ARM64 · ZIP](https://img.shields.io/badge/macOS_ARM64-ZIP-555555?logo=apple&logoColor=white)](https://github.com/moneyfly006/multiport-socks/releases/download/v0.3.4/multiport-socks-macos-arm64.zip)
-[![Windows x64 · 绿色版 EXE](https://img.shields.io/badge/Windows_x64-Portable_EXE-0078D4?logo=windows&logoColor=white)](https://github.com/moneyfly006/multiport-socks/releases/download/v0.3.4/multiport-socks-windows-amd64.exe)
-[![Windows x64 · 安装包](https://img.shields.io/badge/Windows_x64-Setup_EXE-0078D4?logo=windows&logoColor=white)](https://github.com/moneyfly006/multiport-socks/releases/download/v0.3.4/multiport-socks-windows-amd64-setup.exe)
-[![Windows x64 · ZIP](https://img.shields.io/badge/Windows_x64-ZIP-555555?logo=windows&logoColor=white)](https://github.com/moneyfly006/multiport-socks/releases/download/v0.3.4/multiport-socks-windows-amd64.zip)
+[![macOS ARM64 · DMG](https://img.shields.io/badge/macOS_ARM64-DMG-000000?logo=apple&logoColor=white)](https://github.com/moneyfly006/multiport-socks/releases/download/v0.3.5/multiport-socks-macos-arm64.dmg)
+[![macOS ARM64 · ZIP](https://img.shields.io/badge/macOS_ARM64-ZIP-555555?logo=apple&logoColor=white)](https://github.com/moneyfly006/multiport-socks/releases/download/v0.3.5/multiport-socks-macos-arm64.zip)
+[![Windows x64 · 绿色版 EXE](https://img.shields.io/badge/Windows_x64-Portable_EXE-0078D4?logo=windows&logoColor=white)](https://github.com/moneyfly006/multiport-socks/releases/download/v0.3.5/multiport-socks-windows-amd64.exe)
+[![Windows x64 · 安装包](https://img.shields.io/badge/Windows_x64-Setup_EXE-0078D4?logo=windows&logoColor=white)](https://github.com/moneyfly006/multiport-socks/releases/download/v0.3.5/multiport-socks-windows-amd64-setup.exe)
+[![Windows x64 · ZIP](https://img.shields.io/badge/Windows_x64-ZIP-555555?logo=windows&logoColor=white)](https://github.com/moneyfly006/multiport-socks/releases/download/v0.3.5/multiport-socks-windows-amd64.zip)
 
 > **macOS**：下载 DMG 或 ZIP，把 `SOCKS矩阵.app` 拖进「应用程序」即可（未做公证，首次需右键 →「打开」）。
 > **Windows**：绿色版 EXE 双击即用、无需安装；或下载安装包（开始菜单 + 卸载项）。
-> 文件区别、amd64/x86 说明见下方「下载哪个文件」。当前版本：`v0.3.4`。
+> 文件区别、amd64/x86 说明见下方「下载哪个文件」。当前版本：`v0.3.5`。
 
 ![端口页](docs/screenshot-ports.png)
 
@@ -163,10 +163,10 @@ MultiPort SOCKS 就是把这四件事一次性解决：**固定端口、固定�
 
 **amd64 还是 x86？** `amd64` 就是 **x86-64（64 位 x86）**，Windows 10/11 几乎全是 64 位系统，所以默认发 amd64；传统 `x86` 指 32 位老系统，需要的话可以另外出 386 构建。
 
-**Release 附件直接下载**（如果 Releases 页面偶发不显示附件，可用下面的直链，以 v0.3.4 为例）：
+**Release 附件直接下载**（如果 Releases 页面偶发不显示附件，可用下面的直链，以 v0.3.5 为例）：
 
-- macOS ARM64：[zip](https://github.com/moneyfly006/multiport-socks/releases/download/v0.3.4/multiport-socks-macos-arm64.zip) · [dmg](https://github.com/moneyfly006/multiport-socks/releases/download/v0.3.4/multiport-socks-macos-arm64.dmg)
-- Windows 64 位：[exe](https://github.com/moneyfly006/multiport-socks/releases/download/v0.3.4/multiport-socks-windows-amd64.exe) · [zip](https://github.com/moneyfly006/multiport-socks/releases/download/v0.3.4/multiport-socks-windows-amd64.zip) · [setup](https://github.com/moneyfly006/multiport-socks/releases/download/v0.3.4/multiport-socks-windows-amd64-setup.exe)
+- macOS ARM64：[zip](https://github.com/moneyfly006/multiport-socks/releases/download/v0.3.5/multiport-socks-macos-arm64.zip) · [dmg](https://github.com/moneyfly006/multiport-socks/releases/download/v0.3.5/multiport-socks-macos-arm64.dmg)
+- Windows 64 位：[exe](https://github.com/moneyfly006/multiport-socks/releases/download/v0.3.5/multiport-socks-windows-amd64.exe) · [zip](https://github.com/moneyfly006/multiport-socks/releases/download/v0.3.5/multiport-socks-windows-amd64.zip) · [setup](https://github.com/moneyfly006/multiport-socks/releases/download/v0.3.5/multiport-socks-windows-amd64-setup.exe)
 
 ## 30 秒上手
 
@@ -195,6 +195,19 @@ curl -x socks5h://127.0.0.1:20000 https://ipinfo.io/json
 支持一键复制：`socks5://127.0.0.1:20000` / `127.0.0.1:20000` / CSV / JSON（CSV 含端口、国家、实测出口 IP，方便批量录入指纹浏览器）。
 
 ---
+
+## 出口页快捷操作（批量管理节点）
+
+| 操作 | 效果 |
+| --- | --- |
+| 点击行 / 勾选复选框 | 选择单个节点 |
+| `Ctrl/Cmd + A` | 全选当前筛选结果 |
+| `Delete` / `Backspace` | 删除选中的节点（订阅节点会被隐藏，刷新不再出现；手动节点永久删除） |
+| `Esc` | 取消选择 |
+| `Ctrl/Cmd + V` | **粘贴单个分享链接或整段 base64 订阅**，自动解析、去重并分配端口 |
+| 行尾「删除」 | 删除单个节点 |
+
+删除订阅时，该订阅的节点与对应本地端口会**一起删除**（手动节点和其它订阅不受影响）；误删的订阅节点可在「订阅管理 → 恢复已隐藏节点」找回。
 
 ## 核心能力
 

@@ -146,7 +146,7 @@ function pageSignature(): string {
     case 'ports':
       return [app.running, app.probing, ui.busy, app.portCount, app.countryCount, app.lastError, ui.search, ui.country, ui.copyFormat, app.subscriptions.length, manualNodeIDs.size, ui.onboardingImport?.failed ?? -1].join('|')
     case 'subs':
-      return [ui.busy, ui.subscriptionImportMode, app.subscriptions.length, JSON.stringify(app.subscriptions), JSON.stringify(ui.subsImport), app.nodeCount, ui.editingSubId, JSON.stringify(ui.subsEditDraft)].join('|')
+      return [ui.busy, ui.subscriptionImportMode, app.subscriptions.length, JSON.stringify(app.subscriptions), JSON.stringify(ui.subsImport), app.nodeCount, app.hiddenCount, ui.editingSubId, JSON.stringify(ui.subsEditDraft)].join('|')
     case 'settings':
       return [ui.busy, JSON.stringify(app.settings), appVersion, app.kernelVersion].join('|')
     default:

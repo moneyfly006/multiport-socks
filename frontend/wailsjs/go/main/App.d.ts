@@ -13,7 +13,11 @@ export function CancelUpdate():Promise<void>;
 
 export function CheckUpdate():Promise<version.CheckResult>;
 
+export function ClearHiddenNodes():Promise<void>;
+
 export function DeleteNode(arg1:string):Promise<void>;
+
+export function DeleteNodes(arg1:Array<string>):Promise<void>;
 
 export function DeleteSubscription(arg1:string):Promise<void>;
 

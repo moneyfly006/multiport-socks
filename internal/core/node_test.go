@@ -307,22 +307,30 @@ func TestManualNodeSurvivesRefresh(t *testing.T) {
 		t.Error("导入订阅中已存在的节点应报错")
 	}
 
-	// 删除订阅节点应被拒绝
+	// 出口页现在允许删除订阅节点：效果是隐藏（刷新不再出现），其它节点不受影响。
 	var subID string
 	for id := range subPorts {
 		subID = id
 		break
 	}
-	if err := c.DeleteNode(subID); err == nil {
-		t.Error("DeleteNode 删除订阅节点应报错")
+	if err := c.DeleteNode(subID); err != nil {
+		t.Fatalf("删除订阅节点（隐藏）应成功: %v", err)
 	}
+	st = c.State()
+	if st.NodeCount != 2 || st.PortCount != 2 || st.HiddenCount != 1 {
+		t.Fatalf("隐藏一个订阅节点后 nodes=%d ports=%d hidden=%d，期望 2/2/1", st.NodeCount, st.PortCount, st.HiddenCount)
+	}
+	if _, ok := statePorts(c)[subID]; ok {
+		t.Error("被隐藏节点的端口映射未删除")
+	}
+
 	// 删除手动节点：节点与其端口立即释放，订阅节点保留
 	if err := c.DeleteNode(manualID); err != nil {
 		t.Fatalf("DeleteNode: %v", err)
 	}
 	st = c.State()
-	if st.NodeCount != 2 || st.PortCount != 2 {
-		t.Fatalf("删除后 nodes=%d ports=%d，期望 2/2", st.NodeCount, st.PortCount)
+	if st.NodeCount != 1 || st.PortCount != 1 {
+		t.Fatalf("删除手动节点后 nodes=%d ports=%d，期望 1/1", st.NodeCount, st.PortCount)
 	}
 	if _, ok := statePorts(c)[manualID]; ok {
 		t.Error("手动节点的端口映射未删除")
@@ -341,8 +349,9 @@ func TestManualNodeSurvivesRefresh(t *testing.T) {
 		t.Fatalf("重新打开 Core: %v", err)
 	}
 	t.Cleanup(func() { c2.Close() })
-	if got := c2.State().NodeCount; got != 2 {
-		t.Fatalf("重启后 nodes=%d，期望 2", got)
+	// 一个订阅节点已隐藏、手动节点已删除，重启后只剩 1 个订阅节点。
+	if got := c2.State().NodeCount; got != 1 {
+		t.Fatalf("重启后 nodes=%d，期望 1", got)
 	}
 }
 

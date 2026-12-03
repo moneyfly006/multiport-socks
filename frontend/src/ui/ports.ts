@@ -1,4 +1,4 @@
-import { api } from '../api'
+import { api, type ImportResult } from '../api'
 import { act, app, copyText, emit, importSummary, manualNodeIDs, refreshManualNodeIDs, toast, ui, watchProbe, type CopyFormat } from '../state'
 import type { PortView } from '../types'
 import { escapeHtml } from '../escape'
@@ -14,6 +14,129 @@ export function cancelPortsSearchDebounce(): void {
     portsSearchTimer = 0
   }
 }
+
+// ===== 节点选择（Ctrl+A / Delete / 复选框）与粘贴导入 =====
+const selectedNodeIDs = new Set<string>()
+
+function pageRoot(): HTMLElement | null {
+  return document.querySelector<HTMLElement>('#page')
+}
+
+function isTypingTarget(target: EventTarget | null): boolean {
+  const el = target as HTMLElement | null
+  if (!el) return false
+  return el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable
+}
+
+function syncSelectionUI(root?: HTMLElement | null): void {
+  const pageEl = root ?? pageRoot()
+  if (!pageEl) return
+  for (const id of [...selectedNodeIDs]) {
+    if (!app.ports.some((p) => p.nodeId === id)) selectedNodeIDs.delete(id)
+  }
+  const rows = filtered()
+  const visibleSelected = rows.filter((p) => selectedNodeIDs.has(p.nodeId)).length
+  const all = pageEl.querySelector<HTMLInputElement>('#selectAll')
+  if (all) {
+    all.disabled = rows.length === 0
+    all.checked = rows.length > 0 && visibleSelected === rows.length
+    all.indeterminate = visibleSelected > 0 && visibleSelected < rows.length
+  }
+  const del = pageEl.querySelector<HTMLButtonElement>('#deleteSelected')
+  if (del) {
+    del.disabled = visibleSelected === 0 || !!ui.busy
+    del.textContent = visibleSelected ? `删除选中 (${visibleSelected})` : '删除选中'
+  }
+  const info = pageEl.querySelector<HTMLElement>('#selInfo')
+  if (info) info.textContent = visibleSelected ? `已选 ${visibleSelected} 个` : ''
+  for (const tr of pageEl.querySelectorAll<HTMLTableRowElement>('tr[data-node]')) {
+    const id = tr.dataset.node || ''
+    const on = selectedNodeIDs.has(id)
+    tr.classList.toggle('selected', on)
+    const cb = tr.querySelector<HTMLInputElement>('input[data-select-node]')
+    if (cb) cb.checked = on
+  }
+}
+
+function setSelection(root: HTMLElement | null, nodeId: string, on: boolean): void {
+  if (!nodeId) return
+  if (on) selectedNodeIDs.add(nodeId)
+  else selectedNodeIDs.delete(nodeId)
+  syncSelectionUI(root)
+}
+
+function toggleSelection(root: HTMLElement | null, nodeId: string): void {
+  setSelection(root, nodeId, !selectedNodeIDs.has(nodeId))
+}
+
+function selectAllVisible(root: HTMLElement | null): void {
+  for (const p of filtered()) selectedNodeIDs.add(p.nodeId)
+  syncSelectionUI(root)
+}
+
+function clearSelection(root?: HTMLElement | null): void {
+  selectedNodeIDs.clear()
+  syncSelectionUI(root ?? null)
+}
+
+async function deleteSelectedNodes(): Promise<void> {
+  const root = pageRoot()
+  const ids = [...selectedNodeIDs].filter((id) => app.ports.some((p) => p.nodeId === id))
+  if (!ids.length) return
+  const ok = await confirmAction({
+    title: '删除节点',
+    message: `删除选中的 ${ids.length} 个节点？\n订阅来源的节点会被隐藏（刷新后不再出现），手动节点会被永久删除；对应本地端口会释放。`,
+    confirmText: '删除',
+    danger: true,
+  })
+  if (!ok) return
+  const done = await act('deleteNodes', () => api.DeleteNodes(ids), `已删除 ${ids.length} 个节点`)
+  if (done) {
+    for (const id of ids) selectedNodeIDs.delete(id)
+    syncSelectionUI(root)
+  }
+}
+
+async function importFromClipboard(text: string): Promise<void> {
+  const value = text.trim()
+  if (!value) return
+  let report: ImportResult | null = null
+  const ok = await act('addNodes', async () => {
+    report = await api.AddNodes(value)
+  })
+  const result = report as ImportResult | null
+  if (!ok || !result) return
+  if (result.imported > 0) {
+    toast(`已从剪贴板导入 ${result.imported} 个节点，端口已自动分配`, 'ok')
+  } else {
+    toast(`没有新增节点（跳过 ${result.skipped}、失败 ${result.failed}）`, 'err')
+  }
+}
+
+// Ctrl/Cmd+A 全选、Delete 删除、Esc 取消选择；粘贴节点链接/base64 自动导入。
+document.addEventListener('keydown', (event) => {
+  if (ui.page !== 'ports' || isTypingTarget(event.target)) return
+  const mod = event.metaKey || event.ctrlKey
+  if (mod && !event.altKey && event.key.toLowerCase() === 'a') {
+    event.preventDefault()
+    selectAllVisible(pageRoot())
+    return
+  }
+  if (event.key === 'Delete' || event.key === 'Backspace') {
+    event.preventDefault()
+    void deleteSelectedNodes()
+    return
+  }
+  if (event.key === 'Escape') clearSelection()
+})
+
+document.addEventListener('paste', (event) => {
+  if (ui.page !== 'ports' || ui.busy || isTypingTarget(event.target)) return
+  const text = event.clipboardData?.getData('text/plain') || ''
+  if (!text.trim()) return
+  event.preventDefault()
+  void importFromClipboard(text)
+})
 
 function filtered(): PortView[] {
   const q = ui.search.trim().toLowerCase()
@@ -137,15 +260,18 @@ export function renderPorts(root: HTMLElement) {
       </select>
       <button id="copyAll" ${rows.length ? '' : 'disabled'}>复制全部 <span class="count">${rows.length}</span></button>
       <button id="probe" ${app.running && !app.probing && !ui.busy ? '' : 'disabled'}>${app.probing ? '<span class="spinner"></span> 实测中' : '出口实测'}</button>
+      <button id="deleteSelected" class="danger" disabled>删除选中</button>
+      <span id="selInfo" class="sel-info"></span>
     </div>
     <div class="table-wrap ports-table">
       <table>
-        <thead><tr><th>端口</th><th>国家</th><th>节点</th><th>协议</th><th>实测出口 IP</th><th>延迟</th><th>状态</th><th></th></tr></thead>
-        <tbody>${rows.length ? rows.map(rowHTML).join('') : '<tr><td colspan="8" class="empty">没有匹配的端口</td></tr>'}</tbody>
+        <thead><tr><th class="sel-col"><input type="checkbox" id="selectAll" aria-label="全选" ${rows.length ? '' : 'disabled'} /></th><th>端口</th><th>国家</th><th>节点</th><th>协议</th><th>实测出口 IP</th><th>延迟</th><th>状态</th><th></th></tr></thead>
+        <tbody>${rows.length ? rows.map(rowHTML).join('') : '<tr><td colspan="9" class="empty">没有匹配的端口</td></tr>'}</tbody>
       </table>
     </div>`
 
   bindTable(root, rows)
+  syncSelectionUI(root)
 }
 
 function bindTable(root: HTMLElement, rows: PortView[]) {
@@ -191,6 +317,24 @@ function bindTable(root: HTMLElement, rows: PortView[]) {
       toast(String(err), 'err')
     }
   })
+  root.querySelector<HTMLInputElement>('#selectAll')?.addEventListener('change', (event) => {
+    if ((event.target as HTMLInputElement).checked) selectAllVisible(root)
+    else clearSelection(root)
+  })
+  root.querySelector('#deleteSelected')?.addEventListener('click', () => void deleteSelectedNodes())
+  const tbody = root.querySelector('tbody')
+  tbody?.addEventListener('change', (event) => {
+    const cb = (event.target as HTMLElement).closest<HTMLInputElement>('input[data-select-node]')
+    if (!cb) return
+    setSelection(root, cb.dataset.selectNode || '', cb.checked)
+  })
+  tbody?.addEventListener('click', (event) => {
+    const target = event.target as HTMLElement
+    if (target.closest('button, a, input')) return
+    const tr = target.closest<HTMLTableRowElement>('tr[data-node]')
+    if (!tr) return
+    toggleSelection(root, tr.dataset.node || '')
+  })
   root.querySelector('#probe')?.addEventListener('click', () => {
     void act('probe', async () => {
       await api.ProbeAll()
@@ -203,13 +347,13 @@ function bindTable(root: HTMLElement, rows: PortView[]) {
       const node = app.ports.find((port) => port.nodeId === nodeId)
       if (!nodeId || !node) return
       void confirmAction({
-        title: '删除手动节点',
-        message: `删除${node.name}？\n对应本地端口 ${node.port} 将被释放，且无法自动恢复。`,
+        title: '删除节点',
+        message: `删除节点「${node.name}」？\n订阅来源的节点会被隐藏（刷新后不再出现），手动节点会被永久删除；本地端口 ${node.port} 将释放。`,
         confirmText: '删除',
         danger: true,
       }).then((ok) => {
         if (!ok) return
-        void act('deleteNode', () => api.DeleteNode(nodeId), '手动节点已删除').then((done) => {
+        void act('deleteNode', () => api.DeleteNodes([nodeId]), '节点已删除').then((done) => {
           if (done) void refreshManualNodeIDs(true)
         })
       })
@@ -268,7 +412,9 @@ function rowHTML(p: PortView): string {
   const bad = mismatch(p)
   const manual = manualNodeIDs.has(p.nodeId)
   const hint = hintText(p)
-  return `<tr class="${bad ? 'mismatch' : ''}" data-port="${p.port}" data-k="${escapeHtml(dynKey(p))}" title="${escapeHtml(hint)}">
+  const selected = selectedNodeIDs.has(p.nodeId)
+  return `<tr class="${bad ? 'mismatch' : ''}${selected ? ' selected' : ''}" data-port="${p.port}" data-node="${escapeHtml(p.nodeId)}" data-k="${escapeHtml(dynKey(p))}" title="${escapeHtml(hint)}">
+    <td class="sel-col"><input type="checkbox" data-select-node="${escapeHtml(p.nodeId)}" ${selected ? 'checked' : ''} aria-label="选择该节点" /></td>
     <td class="mono port"><strong>${p.port}</strong></td>
     <td data-f="country"><span class="flag">${escapeHtml(p.flag || '')}</span> ${escapeHtml(p.country || '未知')}${bad ? '<span class="warning-tag">虚标</span>' : ''}</td>
     <td class="clip" data-f="name" title="${escapeHtml(p.name)}">${escapeHtml(p.name)}${manual ? '<span class="manual-tag">手动</span>' : ''}</td>
@@ -276,7 +422,7 @@ function rowHTML(p: PortView): string {
     <td class="mono" data-f="exit">${escapeHtml(p.exitIp || '—')}${p.exitIp && p.exitCountry ? `<span class="exit-cc">${escapeHtml(p.exitCountry)}</span>` : ''}</td>
     <td class="latency ${p.latencyMs > 300 ? 'slow' : ''}" data-f="latency" title="出口链路延迟（TLS 往返）${p.latencyMs || '-'}ms${p.probeMs ? ` · 出口实测全链路 ${p.probeMs}ms` : ''}">${p.latencyMs ? `${p.latencyMs}ms` : '—'}</td>
     <td data-f="status"><span class="status" title="${escapeHtml(hint)}"><i class="state-dot ${p.state}" title="${escapeHtml(hint)}"></i>${stateLabelOf(p)}</span></td>
-    <td><div class="row-actions"><button class="copy-row" data-copy="${p.port}" data-f="copy" title="${escapeHtml(lineOf(p, ui.copyFormat))}">复制</button>${manual ? `<button class="delete-row" data-delete-node="${escapeHtml(p.nodeId)}">删除</button>` : ''}</div></td>
+    <td><div class="row-actions"><button class="copy-row" data-copy="${p.port}" data-f="copy" title="${escapeHtml(lineOf(p, ui.copyFormat))}">复制</button><button class="delete-row" data-delete-node="${escapeHtml(p.nodeId)}">删除</button></div></td>
   </tr>`
 }
 
@@ -305,6 +451,7 @@ export function updatePortsDynamic(root: HTMLElement): void {
   for (let i = 0; i < rows.length; i++) updateRow(trs[i], rows[i])
   const count = root.querySelector('#copyAll .count')
   if (count) count.textContent = String(rows.length)
+  syncSelectionUI(root)
 }
 
 function updateRow(tr: HTMLTableRowElement, p: PortView): void {
@@ -342,5 +489,6 @@ function updateRow(tr: HTMLTableRowElement, p: PortView): void {
   if (protocolCell) protocolCell.innerHTML = `<span class="protocol">${escapeHtml(p.protocol)}</span>`
   const copy = tr.querySelector<HTMLButtonElement>('[data-f="copy"]')
   if (copy) copy.title = lineOf(p, ui.copyFormat)
+  tr.classList.toggle('selected', selectedNodeIDs.has(p.nodeId))
 }
 

@@ -11,7 +11,7 @@ export function renderSubs(root: HTMLElement) {
     <section class="page-heading"><div><span class="eyebrow">Node sources</span><h1>节点来源</h1><p>订阅和手动节点均只在本地解析、持久化和分配端口，不上传原始链接。</p></div></section>
     <div class="import-tabs page-tabs" role="tablist"><button type="button" data-source-mode="subscription" class="${nodeMode ? '' : 'active'}">批量订阅</button><button type="button" data-source-mode="node" class="${nodeMode ? 'active' : ''}">节点链接/批量导入</button></div>
     ${nodeMode ? nodeImportForm() : subscriptionImportForm()}
-    <div class="section-bar"><strong>${app.subscriptions.length} 个订阅</strong><span>手动节点不随订阅刷新删除；已有节点的端口映射保持稳定</span></div>
+    <div class="section-bar"><strong>${app.subscriptions.length} 个订阅</strong><span>手动节点不随订阅刷新删除；已有节点的端口映射保持稳定</span>${app.hiddenCount ? `<button type="button" id="restoreHidden" ${ui.busy ? 'disabled' : ''}>恢复 ${app.hiddenCount} 个已隐藏节点</button>` : ''}</div>
     <div class="cards subscription-grid">${app.subscriptions.length ? app.subscriptions.map(card).join('') : '<div class="empty card">还没有订阅。你也可以切换到“节点链接/批量导入”直接导入分享链接。</div>'}</div>`
 
   root.querySelectorAll<HTMLButtonElement>('[data-source-mode]').forEach((button) => {
@@ -78,6 +78,9 @@ export function renderSubs(root: HTMLElement) {
       })
     })
   }
+  root.querySelector('#restoreHidden')?.addEventListener('click', () => {
+    void act('restore', () => api.ClearHiddenNodes(), '已恢复隐藏节点')
+  })
   root.querySelectorAll<HTMLButtonElement>('[data-del]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const id = btn.dataset.del || ''

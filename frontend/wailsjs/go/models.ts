@@ -97,6 +97,7 @@ export namespace types {
 	    kernelVersion: string;
 	    nodeCount: number;
 	    countryCount: number;
+	    hiddenCount: number;
 	    portCount: number;
 	    probing: boolean;
 	    probeAt: number;
@@ -115,6 +116,7 @@ export namespace types {
 	        this.kernelVersion = source["kernelVersion"];
 	        this.nodeCount = source["nodeCount"];
 	        this.countryCount = source["countryCount"];
+	        this.hiddenCount = source["hiddenCount"];
 	        this.portCount = source["portCount"];
 	        this.probing = source["probing"];
 	        this.probeAt = source["probeAt"];

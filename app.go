@@ -203,6 +203,20 @@ func (a *App) DeleteNode(nodeID string) error {
 	return a.core.DeleteNode(nodeID)
 }
 
+// DeleteNodes 批量删除节点（出口页多选删除）：订阅节点会隐藏，手动节点永久删除。
+func (a *App) DeleteNodes(ids []string) error {
+	a.coreMu.RLock()
+	defer a.coreMu.RUnlock()
+	return a.core.DeleteNodes(ids)
+}
+
+// ClearHiddenNodes 恢复所有被隐藏的节点（重新拉取订阅）。
+func (a *App) ClearHiddenNodes() error {
+	a.coreMu.RLock()
+	defer a.coreMu.RUnlock()
+	return a.core.ClearHiddenNodes()
+}
+
 // GetManualNodeIDs 返回手动导入节点的 ID 列表（GUI 用来标记/删除手动节点）。
 func (a *App) GetManualNodeIDs() []string {
 	a.coreMu.RLock()
